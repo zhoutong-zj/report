@@ -74,6 +74,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (contentFrame) {
         contentFrame.addEventListener('load', () => {
+            document.body.classList.remove('iframe-fullscreen');
             syncMenuWithIframe();
             // 子 iframe 载入完成时，同步当前全局选中的统一日期
             if (window.DateManager && contentFrame.contentWindow) {
@@ -86,18 +87,26 @@ document.addEventListener('DOMContentLoaded', () => {
     window.addEventListener('popstate', syncMenuWithIframe);
     setInterval(syncMenuWithIframe, 300);
 
-    // 监听来自子 iframe 的菜单同步与导航请求
+    function setContentFullscreen(active) {
+        document.body.classList.toggle('iframe-fullscreen', !!active);
+    }
+    window.setContentFullscreen = setContentFullscreen;
+
+    // 监听来自子 iframe 的菜单同步、导航与全屏覆盖请求
     window.addEventListener('message', (event) => {
         if (!event.data) return;
         if (event.data.action === 'syncMenu' && event.data.activeMenu) {
             setActiveMenu(event.data.activeMenu);
         } else if (event.data.action === 'navigate') {
+            setContentFullscreen(false);
             const page = event.data.page;
             const menuPage = event.data.activeMenu || page;
             setActiveMenu(menuPage);
             if (page) {
                 contentFrame.src = page;
             }
+        } else if (event.data.action === 'toggleContentFullscreen') {
+            setContentFullscreen(!!event.data.fullscreen);
         }
     });
 

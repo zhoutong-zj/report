@@ -621,6 +621,7 @@ class DetailApp {
         const deviceInfo = data.deviceInfo || {};
         const appVersionVal = deviceInfo.versionName || data.versionName || data.version || studentInfo.versionName || '-';
         const deviceNameVal = deviceInfo.deviceName || data.deviceName || studentInfo.deviceName || data.phoneModel || studentInfo.phoneModel || '-';
+        const deviceIdVal = deviceInfo.deviceId || data.deviceId || studentInfo.deviceId || '-';
         const phonePlatformVal = deviceInfo.phonePlatformVersion || data.phonePlatformVersion || studentInfo.phonePlatformVersion || '-';
         const deviceSnVal = deviceInfo.sn || data.sn || studentInfo.sn || '-';
 
@@ -650,6 +651,8 @@ class DetailApp {
         document.getElementById('status').innerHTML = `<span class="type-badge ${typeClass}">${escapeHtml(typeName)}</span>`;
         document.getElementById('appVersion').textContent = appVersionVal;
         document.getElementById('deviceName').textContent = deviceNameVal;
+        const deviceIdEl = document.getElementById('deviceId');
+        if (deviceIdEl) deviceIdEl.textContent = deviceIdVal;
         document.getElementById('phonePlatformVersion').textContent = phonePlatformVal;
         const deviceSnEl = document.getElementById('deviceSn');
         if (deviceSnEl) deviceSnEl.textContent = deviceSnVal;

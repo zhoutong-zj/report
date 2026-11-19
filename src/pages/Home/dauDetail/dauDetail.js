@@ -40,6 +40,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const copyLoginNameBtn = document.getElementById('copyLoginNameBtn');
     const copyUserIdBtn = document.getElementById('copyUserIdBtn');
     const copySchoolIdBtn = document.getElementById('copySchoolIdBtn');
+    const copyDeviceIdBtn = document.getElementById('copyDeviceIdBtn');
     const uCopyJsonBtn = document.getElementById('uCopyJsonBtn');
     const uFoldableSection = document.getElementById('uFoldableSection');
     const uFoldHeader = document.getElementById('uFoldHeader');
@@ -399,6 +400,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 let grade = '-';
                 let appVersion = '-';
                 let deviceName = '-';
+                let deviceId = '-';
                 let phonePlatformVersion = '-';
                 let userId = '-';
                 let teacherName = '-';
@@ -406,6 +408,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 let identity = '普通学员';
                 let studentInfoObj = {};
                 let rawDataObj = null;
+                let rawJsonObj = null;
 
                 try {
                     const fileRes = await ossClient.get(key);
@@ -416,6 +419,7 @@ document.addEventListener('DOMContentLoaded', () => {
                         const studentInfo = fileData.studentInfo || {};
                         studentInfoObj = studentInfo;
                         rawDataObj = fileData;
+                        rawJsonObj = parsedData;
 
                         loginName = fileData.loginName || studentInfo.loginName || fallbackUsername;
                         username = fileData.nickName || studentInfo.nickName || loginName || fileData.userName || studentInfo.userName || fallbackUsername;
@@ -427,6 +431,7 @@ document.addEventListener('DOMContentLoaded', () => {
                         const deviceInfo = fileData.deviceInfo || {};
                         appVersion = deviceInfo.versionName || fileData.versionName || studentInfo.versionName || fileData.appVersion || fileData.version || fileData.clientVersion || studentInfo.appVersion || studentInfo.version || '-';
                         deviceName = deviceInfo.deviceName || fileData.deviceName || studentInfo.deviceName || '-';
+                        deviceId = deviceInfo.deviceId || fileData.deviceId || studentInfo.deviceId || '-';
                         phonePlatformVersion = deviceInfo.phonePlatformVersion || fileData.phonePlatformVersion || studentInfo.phonePlatformVersion || '-';
                         userId = fileData.userId || studentInfo.id || studentInfo.userId || ('U' + String(Math.abs(hashString(loginName))).slice(0, 8));
                         teacherName = studentInfo.teacherName || fileData.teacherName || studentInfo.teacher || fileData.teacher || '-';
@@ -457,6 +462,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     grade: grade,
                     appVersion: appVersion,
                     deviceName: deviceName,
+                    deviceId: deviceId,
                     phonePlatformVersion: phonePlatformVersion,
                     userId: userId,
                     teacherName: teacherName,
@@ -464,6 +470,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     identity: identity,
                     studentInfo: studentInfoObj,
                     rawData: rawDataObj,
+                    rawJson: rawJsonObj,
                     locationInfo: locationInfo
                 };
             });
@@ -656,6 +663,14 @@ document.addEventListener('DOMContentLoaded', () => {
                 updateTime: eventTime.replace('T', ' ').substring(0, 19)
             };
 
+            const mockDeviceId = `DEV-${preset.userId}`;
+            const deviceInfoObj = {
+                deviceId: mockDeviceId,
+                deviceName: preset.device,
+                phonePlatformVersion: preset.os,
+                versionName: preset.version
+            };
+
             const studentInfoObj = {
                 id: preset.userId,
                 userId: preset.userId,
@@ -675,8 +690,19 @@ document.addEventListener('DOMContentLoaded', () => {
                 appVersion: preset.version,
                 versionName: preset.version,
                 deviceName: preset.device,
+                deviceId: mockDeviceId,
                 phonePlatformVersion: preset.os,
                 lastActiveTime: eventTime,
+                locationInfo: mockLocation
+            };
+
+            const mockRawData = {
+                loginName: preset.loginName,
+                nickName: preset.nickName,
+                userId: preset.userId,
+                grade: preset.grade,
+                deviceInfo: deviceInfoObj,
+                studentInfo: studentInfoObj,
                 locationInfo: mockLocation
             };
 
@@ -697,6 +723,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 grade: preset.grade,
                 appVersion: preset.version,
                 deviceName: preset.device,
+                deviceId: mockDeviceId,
                 phonePlatformVersion: preset.os,
                 userId: preset.userId,
                 teacherName: preset.teacher,
@@ -704,14 +731,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 identity: preset.identity,
                 studentInfo: studentInfoObj,
                 locationInfo: mockLocation,
-                rawData: {
-                    loginName: preset.loginName,
-                    nickName: preset.nickName,
-                    userId: preset.userId,
-                    grade: preset.grade,
-                    studentInfo: studentInfoObj,
-                    locationInfo: mockLocation
-                }
+                rawData: mockRawData,
+                rawJson: mockRawData
             };
         });
     }
@@ -812,6 +833,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 (item.schoolId && item.schoolId.toLowerCase().includes(query)) ||
                 (item.appVersion && item.appVersion.toLowerCase().includes(query)) ||
                 (item.deviceName && item.deviceName.toLowerCase().includes(query)) ||
+                (item.deviceId && item.deviceId.toLowerCase().includes(query)) ||
                 (item.phonePlatformVersion && item.phonePlatformVersion.toLowerCase().includes(query)) ||
                 (item.key && item.key.toLowerCase().includes(query));
         });
@@ -911,7 +933,7 @@ document.addEventListener('DOMContentLoaded', () => {
                                 ${escapeHtml(rawAppVersion)}
                             </span>
                         </td>
-                        <td class="dau-device-cell" style="color: #303133;" title="${escapeHtml(item.deviceName || '')}">${escapeHtml(item.deviceName || '-')}</td>
+                        <td class="dau-device-cell" style="color: #303133;" title="${escapeHtml((item.deviceName || '-') + (item.deviceId && item.deviceId !== '-' ? '\n设备ID: ' + item.deviceId : ''))}">${escapeHtml(item.deviceName || '-')}</td>
                         <td style="text-align: center;"><span class="dau-os-badge">${escapeHtml(item.phonePlatformVersion || '-')}</span></td>
                         <td style="text-align: center;"><span class="dau-time-badge">${escapeHtml(timeFormatted)}</span></td>
                         <td style="text-align: center;">
@@ -960,6 +982,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     (item.schoolId && item.schoolId.toLowerCase().includes(query)) ||
                     item.appVersion.toLowerCase().includes(query) ||
                     item.deviceName.toLowerCase().includes(query) ||
+                    (item.deviceId && item.deviceId.toLowerCase().includes(query)) ||
                     item.phonePlatformVersion.toLowerCase().includes(query) ||
                     item.key.toLowerCase().includes(query);
             });
@@ -1794,6 +1817,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const uGridServiceName = document.getElementById('uGridServiceName');
         const uGridAppVersion = document.getElementById('uGridAppVersion');
         const uGridDeviceName = document.getElementById('uGridDeviceName');
+        const uGridDeviceId = document.getElementById('uGridDeviceId');
         const uGridPhonePlatform = document.getElementById('uGridPhonePlatform');
         const uGridLastActiveTime = document.getElementById('uGridLastActiveTime');
 
@@ -1812,6 +1836,8 @@ document.addEventListener('DOMContentLoaded', () => {
             uGridAppVersion.className = `u-value badge-version ${getVersionBadgeClass(verStr)}`;
         }
         if (uGridDeviceName) uGridDeviceName.textContent = item.deviceName || '-';
+        const resolvedDeviceId = item.deviceId || (item.rawData && item.rawData.deviceInfo && item.rawData.deviceInfo.deviceId) || (item.studentInfo && item.studentInfo.deviceId) || '-';
+        if (uGridDeviceId) uGridDeviceId.textContent = resolvedDeviceId;
         if (uGridPhonePlatform) uGridPhonePlatform.textContent = item.phonePlatformVersion || '-';
         if (uGridLastActiveTime) uGridLastActiveTime.textContent = formatLastModifiedDate(item.lastModified);
 
@@ -1846,14 +1872,16 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         }
 
-        // JSON block
+        // JSON block - 完整展示整个原始 JSON 结构数据（包含 studentInfo、deviceInfo、locationInfo 等全部字段）
         const uJsonContentBlock = document.getElementById('uJsonContentBlock');
         if (uJsonContentBlock) {
             let jsonObj = null;
-            if (item.studentInfo && Object.keys(item.studentInfo).length > 0) {
-                jsonObj = item.studentInfo;
-            } else if (item.rawData) {
+            if (item.rawJson && (Array.isArray(item.rawJson) ? item.rawJson.length > 0 : Object.keys(item.rawJson).length > 0)) {
+                jsonObj = item.rawJson;
+            } else if (item.rawData && Object.keys(item.rawData).length > 0) {
                 jsonObj = item.rawData;
+            } else if (item.studentInfo && Object.keys(item.studentInfo).length > 0) {
+                jsonObj = item.studentInfo;
             } else {
                 jsonObj = {
                     loginName: item.loginName || item.account,
@@ -1866,6 +1894,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     identity: item.identity,
                     appVersion: item.appVersion,
                     deviceName: item.deviceName,
+                    deviceId: resolvedDeviceId,
                     phonePlatformVersion: item.phonePlatformVersion,
                     lastModified: item.lastModified
                 };
@@ -2116,6 +2145,17 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
+    if (copyDeviceIdBtn) {
+        copyDeviceIdBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (currentModalUser) {
+                const devId = currentModalUser.deviceId || (currentModalUser.rawData && currentModalUser.rawData.deviceInfo && currentModalUser.rawData.deviceInfo.deviceId) || (currentModalUser.studentInfo && currentModalUser.studentInfo.deviceId);
+                copyToClipboard(devId, '设备ID已复制');
+                flashButtonCopied(copyDeviceIdBtn);
+            }
+        });
+    }
+
     if (uCopyJsonBtn) {
         uCopyJsonBtn.addEventListener('click', (e) => {
             e.stopPropagation();
@@ -2144,6 +2184,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 `教学老师: ${item.teacherName || '-'}`,
                 `卡类型/服务: ${item.serviceName || '-'}`,
                 `设备型号: ${item.deviceName || '-'}`,
+                `设备 ID: ${item.deviceId || (item.rawData && item.rawData.deviceInfo && item.rawData.deviceInfo.deviceId) || (item.studentInfo && item.studentInfo.deviceId) || '-'}`,
                 `系统版本: ${item.phonePlatformVersion || '-'}`,
                 `客户端版本: ${item.appVersion || '-'}`,
                 `最后活跃时间: ${formatLastModifiedDate(item.lastModified)}`

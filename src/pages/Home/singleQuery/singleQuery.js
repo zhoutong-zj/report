@@ -1143,6 +1143,7 @@ class UserListApp {
         const rawGrade = studentInfo.gradeName || item.gradeName || studentInfo.grade || item.grade || studentInfo.className || item.className || '';
         const gradeVal = this.formatGrade(rawGrade);
         const versionVal = deviceInfo.versionName || item.versionName || studentInfo.versionName || item.appVersion || item.version || studentInfo.appVersion || studentInfo.version || item.clientVersion || '-';
+        const deviceIdVal = deviceInfo.deviceId || item.deviceId || studentInfo.deviceId || '-';
         const timeVal = this.formatReportTime(item.errorTime || item.reportTime || '-');
 
         if (metaEl) {
@@ -1152,6 +1153,7 @@ class UserListApp {
                 <span><strong>老师:</strong> ${escapeHtml(teacherVal)}</span>
                 <span><strong>年级:</strong> ${escapeHtml(gradeVal)}</span>
                 <span><strong>版本:</strong> ${escapeHtml(versionVal)}</span>
+                ${deviceIdVal && deviceIdVal !== '-' ? `<span><strong>设备ID:</strong> ${escapeHtml(deviceIdVal)}</span>` : ''}
                 <span><strong>时间:</strong> ${timeVal}</span>
             `;
         }
@@ -1181,6 +1183,7 @@ class UserListApp {
                 exceptionType: typeName,
                 appVersion: deviceInfo.versionName || item.versionName || item.version || '-',
                 deviceName: deviceInfo.deviceName || item.deviceName || (item.studentInfo && item.studentInfo.deviceName) || '-',
+                deviceId: deviceInfo.deviceId || item.deviceId || (item.studentInfo && item.studentInfo.deviceId) || '-',
                 remark: '暂无独立errorData字段，可进入详情页查看完整信息'
             };
             errorDataText = JSON.stringify(summary, null, 2);
@@ -1406,6 +1409,7 @@ class UserListApp {
                 : `<span class="version-badge">${escapeHtml(appVersion)}</span>`;
 
             const deviceName = deviceInfo.deviceName || item.deviceName || studentInfo.deviceName || item.phoneModel || studentInfo.phoneModel || (item.meta && item.meta.phoneModel) || '-';
+            const deviceId = deviceInfo.deviceId || item.deviceId || studentInfo.deviceId || '-';
 
             const gradeHtml = gradeDisplay !== '-'
                 ? `<span class="grade-badge">${escapeHtml(gradeDisplay)}</span>`
@@ -1424,7 +1428,7 @@ class UserListApp {
                 <td class="teacher-cell" title="${escapeHtml(teacherName)}">${escapeHtml(teacherName)}</td>
                 <td style="text-align: center;">${gradeHtml}</td>
                 <td style="text-align: center;">${versionHtml}</td>
-                <td class="device-cell" style="text-align: center;" title="${escapeHtml(deviceName)}">${escapeHtml(deviceName)}</td>
+                <td class="device-cell" style="text-align: center;" title="${escapeHtml(deviceName + (deviceId && deviceId !== '-' ? '\n设备ID: ' + deviceId : ''))}">${escapeHtml(deviceName)}</td>
                 <td class="time-cell" style="text-align: center;">
                     <span class="error-time-badge">${this.formatReportTime(item.errorTime || item.reportTime || '-')}</span>
                 </td>
@@ -1643,6 +1647,7 @@ class UserListApp {
             '报告时间',
             '版本',
             '设备型号',
+            '设备ID',
             '系统版本',
             '错误数据'
         ];
@@ -1707,6 +1712,9 @@ class UserListApp {
             // 16. 设备型号
             const deviceName = deviceInfo.deviceName || item.deviceName || (studentInfo && studentInfo.deviceName) || item.phoneModel || '-';
 
+            // 16.5 设备ID
+            const deviceId = deviceInfo.deviceId || item.deviceId || (studentInfo && studentInfo.deviceId) || '-';
+
             // 17. 系统版本
             const phonePlatformVersion = deviceInfo.phonePlatformVersion || item.phonePlatformVersion || (studentInfo && studentInfo.phonePlatformVersion) || '-';
 
@@ -1734,6 +1742,7 @@ class UserListApp {
                 reportTime,
                 appVersion,
                 deviceName,
+                deviceId,
                 phonePlatformVersion,
                 errorDataStr
             ];
@@ -1766,6 +1775,7 @@ class UserListApp {
                 { wch: 22 }, // 报告时间
                 { wch: 14 }, // 版本
                 { wch: 18 }, // 设备型号
+                { wch: 24 }, // 设备ID
                 { wch: 16 }, // 系统版本
                 { wch: 45 }  // 错误数据
             ];

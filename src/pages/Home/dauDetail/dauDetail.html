@@ -122,7 +122,7 @@
             <div class="filter-group">
                 <div class="filter-item search-item">
                     <label for="dauSearchInput">搜索：</label>
-                    <input type="text" id="dauSearchInput" placeholder="按用户名 / 老师 / 年级 / 卡类型 / 学校 / 设备 / 账号搜索..." />
+                    <input type="text" id="dauSearchInput" placeholder="按用户名 / 老师 / 年级 / 卡类型 / 学校 / 设备 / 设备ID / 账号搜索..." />
                 </div>
                 <div class="filter-item">
                     <label for="dauSchoolSelect">学校分类：</label>
@@ -377,6 +377,19 @@
                                 </div>
                             </div>
                             <div class="u-info-card">
+                                <span class="u-label">设备 ID (Device ID)</span>
+                                <div class="u-value-box">
+                                    <span class="u-value code-font" id="uGridDeviceId">-</span>
+                                    <button class="card-copy-btn" id="copyDeviceIdBtn" title="复制设备ID">
+                                        <svg viewBox="0 0 24 24" width="11" height="11" fill="currentColor">
+                                            <path
+                                                d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z" />
+                                        </svg>
+                                        <span>复制</span>
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="u-info-card">
                                 <span class="u-label">操作系统版本</span>
                                 <div class="u-value-box">
                                     <span class="u-value badge-os" id="uGridPhonePlatform">-</span>
@@ -420,7 +433,7 @@
                                         d="M9.4 16.6L4.8 12l4.6-4.6L8 6l-6 6 6 6 1.4-1.4zm5.2 0l4.6-4.6-4.6-4.6L16 6l6 6-6 6-1.4-1.4z" />
                                 </svg>
                             </div>
-                            <span>原始结构数据 (studentInfo / JSON)</span>
+                            <span>原始结构数据 (完整 JSON)</span>
                         </div>
                         <div class="u-fold-right">
                             <button class="u-mini-btn" id="uCopyJsonBtn" title="复制完整JSON">

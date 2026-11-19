@@ -136,3 +136,15 @@ body {
     border: none;
     display: block;
 }
+
+/* 子页面全屏模式（覆盖左侧菜单栏，铺满整个浏览器内容视口） */
+body.iframe-fullscreen .main-content {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: 100vw;
+    height: 100vh;
+    z-index: 99999;
+}

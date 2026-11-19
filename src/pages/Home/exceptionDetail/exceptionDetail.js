@@ -347,6 +347,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     teacherName: '-',
                     version: '-',
                     deviceName: '-',
+                    deviceId: '-',
                     category: folder,
                     fileName: fileName,
                     timeStr: errorTime || '-',
@@ -394,6 +395,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     if (cached.teacherName && item.teacherName === '-') item.teacherName = cached.teacherName;
                     if (cached.version && item.version === '-') item.version = cached.version;
                     if (cached.deviceName && (!item.deviceName || item.deviceName === '-')) item.deviceName = cached.deviceName;
+                    if (cached.deviceId && (!item.deviceId || item.deviceId === '-')) item.deviceId = cached.deviceId;
                     if (cached.locationInfo && !item.locationInfo) item.locationInfo = cached.locationInfo;
                     updateTableRowInfo(item);
                     continue;
@@ -415,6 +417,7 @@ document.addEventListener('DOMContentLoaded', () => {
                         const deviceInfo = data.deviceInfo || {};
                         const version = deviceInfo.versionName || data.versionName || studentInfo.versionName || data.appVersion || data.version || data.clientVersion || studentInfo.appVersion || studentInfo.version || (data.meta && data.meta.client ? data.meta.client.replace(/.*Client\//, 'v') : '') || '';
                         const deviceName = deviceInfo.deviceName || data.deviceName || studentInfo.deviceName || data.phoneModel || studentInfo.phoneModel || (data.meta && data.meta.phoneModel) || '';
+                        const deviceId = deviceInfo.deviceId || data.deviceId || studentInfo.deviceId || '';
 
                         const loc = data.locationInfo || studentInfo.locationInfo || (data.meta && data.meta.locationInfo);
                         if (loc && (loc.latitude || loc.lat)) {
@@ -430,14 +433,16 @@ document.addEventListener('DOMContentLoaded', () => {
                         if (teacher) item.teacherName = teacher;
                         if (version) item.version = version;
                         if (deviceName) item.deviceName = deviceName;
+                        if (deviceId) item.deviceId = deviceId;
 
-                        if (name || school || teacher || version || deviceName || item.locationInfo) {
+                        if (name || school || teacher || version || deviceName || deviceId || item.locationInfo) {
                             userToInfoCache[item.username] = {
                                 studentName: item.studentName,
                                 schoolName: item.schoolName,
                                 teacherName: item.teacherName,
                                 version: item.version,
                                 deviceName: item.deviceName,
+                                deviceId: item.deviceId,
                                 locationInfo: item.locationInfo
                             };
                             updateTableRowInfo(item);
@@ -488,9 +493,11 @@ document.addEventListener('DOMContentLoaded', () => {
                         : `<span class="version-badge">${escapeHtml(item.version || '-')}</span>`;
                 }
                 const deviceCell = row.querySelector('.device-name-cell');
-                if (deviceCell && item.deviceName && item.deviceName !== '-') {
-                    deviceCell.textContent = item.deviceName;
-                    deviceCell.title = item.deviceName;
+                if (deviceCell && ((item.deviceName && item.deviceName !== '-') || (item.deviceId && item.deviceId !== '-'))) {
+                    const devNameStr = item.deviceName || '-';
+                    const devIdStr = item.deviceId && item.deviceId !== '-' ? item.deviceId : '';
+                    deviceCell.textContent = devNameStr;
+                    deviceCell.title = devNameStr + (devIdStr ? '\n设备ID: ' + devIdStr : '');
                 }
                 const locCell = row.querySelector('.location-cell');
                 if (locCell && item.locationInfo && typeof item.locationInfo.latitude !== 'undefined') {
@@ -847,6 +854,9 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (!item.deviceName || item.deviceName === '-') {
                     item.deviceName = deviceInfo.deviceName || data.deviceName || studentInfo.deviceName || data.phoneModel || studentInfo.phoneModel || (data.meta && data.meta.phoneModel) || '-';
                 }
+                if (!item.deviceId || item.deviceId === '-') {
+                    item.deviceId = deviceInfo.deviceId || data.deviceId || studentInfo.deviceId || '-';
+                }
                 const loc = data.locationInfo || studentInfo.locationInfo || (data.meta && data.meta.locationInfo);
                 if (loc && (loc.latitude || loc.lat)) {
                     item.locationInfo = {
@@ -892,6 +902,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const teacherVal = item.teacherName || '-';
         const versionVal = item.version || '-';
         const deviceVal = item.deviceName || '-';
+        const deviceIdVal = item.deviceId || '-';
         const timeVal = item.timeStr || item.errorTime || item.lastModified || '-';
 
         if (metaEl) {
@@ -901,6 +912,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 <span><strong>老师:</strong> ${teacherVal}</span>
                 <span><strong>版本:</strong> ${versionVal}</span>
                 <span><strong>手机型号:</strong> ${deviceVal}</span>
+                ${deviceIdVal && deviceIdVal !== '-' ? `<span><strong>设备ID:</strong> ${escapeHtml(deviceIdVal)}</span>` : ''}
                 <span><strong>时间:</strong> ${timeVal}</span>
             `;
         }
@@ -1079,7 +1091,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 const teacherMatch = item.teacherName && item.teacherName.toLowerCase().includes(query);
                 const versionMatch = item.version && item.version.toLowerCase().includes(query);
                 const deviceMatch = item.deviceName && item.deviceName.toLowerCase().includes(query);
-                return usernameMatch || nameMatch || schoolMatch || teacherMatch || versionMatch || deviceMatch;
+                const deviceIdMatch = item.deviceId && item.deviceId.toLowerCase().includes(query);
+                return usernameMatch || nameMatch || schoolMatch || teacherMatch || versionMatch || deviceMatch || deviceIdMatch;
             }
 
             return true;
@@ -1120,6 +1133,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const schoolName = item.schoolName && item.schoolName !== '-' ? item.schoolName : '-';
             const teacherName = item.teacherName && item.teacherName !== '-' ? item.teacherName : '-';
             const deviceName = item.deviceName && item.deviceName !== '-' ? item.deviceName : '-';
+            const deviceId = item.deviceId && item.deviceId !== '-' ? item.deviceId : '';
             const versionStr = item.version || '-';
             const versionHtml = window.createVersionBadgeHtml
                 ? window.createVersionBadgeHtml(versionStr)
@@ -1138,7 +1152,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     <td class="school-name-cell" title="${escapeHtml(schoolName)}">${escapeHtml(schoolName)}</td>
                     <td class="teacher-name-cell" title="${escapeHtml(teacherName)}">${escapeHtml(teacherName)}</td>
                     <td class="version-cell" style="text-align: center;">${versionHtml}</td>
-                    <td class="device-name-cell" style="text-align: center;" title="${escapeHtml(deviceName)}">${escapeHtml(deviceName)}</td>
+                    <td class="device-name-cell" style="text-align: center;" title="${escapeHtml(deviceName + (deviceId ? '\n设备ID: ' + deviceId : ''))}">${escapeHtml(deviceName)}</td>
                     <td style="text-align: center;">
                         <span class="type-badge ${categoryClass}">${categoryName}</span>
                     </td>

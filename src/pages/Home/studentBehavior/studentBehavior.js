@@ -2268,6 +2268,7 @@ document.addEventListener('DOMContentLoaded', () => {
                         const serviceName = studentInfo.serviceName || data.serviceName || '';
                         const deviceInfo = data.deviceInfo || {};
                         const deviceName = deviceInfo.deviceName || data.deviceName || studentInfo.deviceName || '-';
+                        const deviceId = deviceInfo.deviceId || data.deviceId || studentInfo.deviceId || '-';
                         const platformVersion = deviceInfo.phonePlatformVersion || data.phonePlatformVersion || deviceInfo.versionName || data.versionName || studentInfo.phonePlatformVersion || '-';
 
                         const loc = data.locationInfo || studentInfo.locationInfo || (data.meta && data.meta.locationInfo);
@@ -2291,6 +2292,7 @@ document.addEventListener('DOMContentLoaded', () => {
                             diamondNum: diamondNum,
                             serviceName: serviceName || '-',
                             deviceName: deviceName,
+                            deviceId: deviceId,
                             platformVersion: platformVersion,
                             locationInfo: locObj
                         };
@@ -2330,6 +2332,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (info.diamondNum !== null && info.diamondNum !== undefined) it.diamondNum = info.diamondNum;
                 if (info.serviceName && info.serviceName !== '-') it.serviceName = info.serviceName;
                 if (info.deviceName && info.deviceName !== '-') it.deviceName = info.deviceName;
+                if (info.deviceId && info.deviceId !== '-') it.deviceId = info.deviceId;
                 if (info.platformVersion && info.platformVersion !== '-') it.platformVersion = info.platformVersion;
                 if (info.locationInfo && !it.locationInfo) it.locationInfo = info.locationInfo;
             }
@@ -2356,6 +2359,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (info.studentName && info.studentName !== '-') u.studentName = info.studentName;
                 if (info.schoolName && info.schoolName !== '-') u.schoolName = info.schoolName;
                 if (info.deviceName && info.deviceName !== '-') u.deviceName = info.deviceName;
+                if (info.deviceId && info.deviceId !== '-') u.deviceId = info.deviceId;
                 if (info.platformVersion && info.platformVersion !== '-') u.platformVersion = info.platformVersion;
                 if (info.locationInfo && !u.locationInfo) u.locationInfo = info.locationInfo;
             }
@@ -2497,6 +2501,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     studentName: userToInfoCache[fallbackUsername]?.studentName || '-',
                     schoolName: userToInfoCache[fallbackUsername]?.schoolName || '-',
                     deviceName: '-',
+                    deviceId: '-',
                     platformVersion: '-',
                     lastModified: obj.lastModified,
                     lastTimeDate: lastDate,
@@ -2555,6 +2560,7 @@ document.addEventListener('DOMContentLoaded', () => {
                         const school = studentInfo.shopName || fileData.shopName || studentInfo.schoolName || fileData.schoolName || '';
                         const deviceInfo = fileData.deviceInfo || {};
                         const device = deviceInfo.deviceName || fileData.deviceName || studentInfo.deviceName || '-';
+                        const deviceId = deviceInfo.deviceId || fileData.deviceId || studentInfo.deviceId || '-';
                         const platform = deviceInfo.phonePlatformVersion || fileData.phonePlatformVersion || studentInfo.phonePlatformVersion || deviceInfo.versionName || fileData.appVersion || '-';
 
                         const loc = fileData.locationInfo || studentInfo.locationInfo || (fileData.rawData && fileData.rawData.locationInfo);
@@ -2569,6 +2575,7 @@ document.addEventListener('DOMContentLoaded', () => {
                         }
 
                         item.deviceName = device;
+                        item.deviceId = deviceId;
                         item.platformVersion = platform;
 
                         if (name || school || locObj) {
@@ -2807,6 +2814,8 @@ document.addEventListener('DOMContentLoaded', () => {
                             const deviceInfo = data.deviceInfo || {};
                             const devName = deviceInfo.deviceName || data.deviceName;
                             if (devName) item.deviceName = devName;
+                            const devId = deviceInfo.deviceId || data.deviceId || studentInfo.deviceId;
+                            if (devId) item.deviceId = devId;
                             const pltVer = deviceInfo.phonePlatformVersion || data.phonePlatformVersion;
                             if (pltVer) item.platformVersion = pltVer;
                         }
@@ -3214,6 +3223,7 @@ document.addEventListener('DOMContentLoaded', () => {
             <div class="meta-item"><span class="meta-label">进入时间</span><span class="meta-val" style="font-size: 11px;">${enterStr}</span></div>
             <div class="meta-item"><span class="meta-label">离开时间</span><span class="meta-val" style="font-size: 11px;">${leaveStr}</span></div>
             <div class="meta-item"><span class="meta-label">设备/版本</span><span class="meta-val">${item.deviceName || '-'} (${item.platformVersion || '-'})</span></div>
+            <div class="meta-item"><span class="meta-label">设备ID</span><span class="meta-val mono-font">${item.deviceId || '-'}</span></div>
             <div class="meta-item" style="grid-column: 1 / -1;"><span class="meta-label">文件路径</span><span class="meta-val mono-font" style="word-break: break-all; font-size: 11px;">${item.key}</span></div>
         `;
 
@@ -3315,6 +3325,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 '最后使用时间': u.lastTimeStr,
                 '今日游戏参与': u.gameSummary ? `已玩游戏 (${u.gameSummary.totalCount}次)` : '未玩游戏 (仅日活)',
                 '设备型号': u.deviceName || '-',
+                '设备ID': u.deviceId || '-',
                 '系统版本': u.platformVersion || '-'
             }));
 
@@ -3363,6 +3374,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 '具体页面': it.gameCfg.name,
                 '动作': it.action || 'page_view',
                 '设备型号': it.deviceName || '-',
+                '设备ID': it.deviceId || '-',
                 '系统版本': it.platformVersion || '-'
             }));
 

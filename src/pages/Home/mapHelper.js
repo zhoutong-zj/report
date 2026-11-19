@@ -380,12 +380,18 @@
                                 <span class="map-header-badge">${dateStr} · 共 ${aggregatedSchools.length} 所学校 (${schoolsWithLocation.length} 所已定位)</span>
                             </div>
                             <div class="map-header-actions">
+                                <button class="map-btn-secondary map-fullscreen-btn" id="toggleSchoolMapFullscreenBtn" type="button" title="全屏显示地图">
+                                    <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor">
+                                        <path d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z"/>
+                                    </svg>
+                                    <span>全屏地图</span>
+                                </button>
                                 <button class="map-close-btn" id="closeFullMapBtn" title="关闭 (Esc)">✕</button>
                             </div>
                         </div>
                         <div class="map-modal-body">
                             <!-- 左侧学校列表面板 -->
-                            <div class="map-side-panel">
+                            <div class="map-side-panel" id="mapSidePanel">
                                 <div class="map-side-search">
                                     <input type="text" id="mapSchoolSearchInput" class="map-search-input" placeholder="输入学校名称快速定位..." />
                                 </div>
@@ -395,6 +401,11 @@
                             </div>
                             <!-- 右侧地图主体 -->
                             <div class="map-canvas-container">
+                                <button type="button" id="toggleMapSidePanelBtn" class="map-side-toggle-btn" title="收起学校列表">
+                                    <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor">
+                                        <path d="M15.41 7.41L14 6l-6 6 6 6 1.41-1.41L10.83 12z"/>
+                                    </svg>
+                                </button>
                                 <div id="fullMapCanvas" class="map-canvas"></div>
                                 <div id="fullMapLoading" class="map-status-overlay">
                                     <div class="map-spinner"></div>
@@ -411,18 +422,90 @@
 
             document.body.insertAdjacentHTML('beforeend', modalHtml);
             const modalEl = document.getElementById('mapSchoolDauModal');
+            const dialogEl = modalEl ? modalEl.querySelector('.map-modal-dialog') : null;
             const closeBtn = document.getElementById('closeFullMapBtn');
+            const fullscreenBtn = document.getElementById('toggleSchoolMapFullscreenBtn');
+            const sidePanelEl = document.getElementById('mapSidePanel');
+            const toggleSidePanelBtn = document.getElementById('toggleMapSidePanelBtn');
             const loadingEl = document.getElementById('fullMapLoading');
             const schoolUl = document.getElementById('mapSchoolUl');
             const searchInput = document.getElementById('mapSchoolSearchInput');
 
+            let mapInstance = null;
+            let isMapFullscreen = false;
+
+            const enterFullscreenSvg = `<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z"/></svg><span>全屏地图</span>`;
+            const exitFullscreenSvg = `<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M5 16h3v3h2v-5H5v2zm3-8H5v2h5V5H8v3zm6 11h2v-3h3v-2h-5v5zm2-11V5h-2v5h5V8h-3z"/></svg><span>退出全屏</span>`;
+
+            const refreshMapSize = () => {
+                if (mapInstance) {
+                    mapInstance.invalidateSize();
+                    setTimeout(() => {
+                        if (mapInstance) mapInstance.invalidateSize();
+                    }, 250);
+                }
+            };
+
+            const notifyParentFullscreen = (active) => {
+                try {
+                    if (window.parent && window.parent !== window) {
+                        window.parent.postMessage({ action: 'toggleContentFullscreen', fullscreen: !!active }, '*');
+                    }
+                } catch (_) { }
+                try {
+                    if (window.parent && window.parent !== window && typeof window.parent.setContentFullscreen === 'function') {
+                        window.parent.setContentFullscreen(!!active);
+                    }
+                } catch (_) { }
+            };
+
+            const applyFullscreenUiState = (active) => {
+                isMapFullscreen = !!active;
+                notifyParentFullscreen(isMapFullscreen);
+                if (dialogEl) {
+                    dialogEl.classList.toggle('is-map-fullscreen', isMapFullscreen);
+                }
+                if (fullscreenBtn) {
+                    fullscreenBtn.classList.toggle('is-active', isMapFullscreen);
+                    fullscreenBtn.innerHTML = isMapFullscreen ? exitFullscreenSvg : enterFullscreenSvg;
+                    fullscreenBtn.title = isMapFullscreen ? '退出全屏地图 (Esc)' : '全屏显示地图';
+                }
+                refreshMapSize();
+            };
+
+            if (fullscreenBtn) {
+                fullscreenBtn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    applyFullscreenUiState(!isMapFullscreen);
+                });
+            }
+
+            if (toggleSidePanelBtn && sidePanelEl) {
+                toggleSidePanelBtn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    const collapsed = sidePanelEl.classList.toggle('is-collapsed');
+                    toggleSidePanelBtn.classList.toggle('is-collapsed', collapsed);
+                    toggleSidePanelBtn.title = collapsed ? '展开学校列表' : '收起学校列表';
+                    refreshMapSize();
+                });
+            }
+
             const closeModal = () => {
-                if (modalEl) modalEl.remove();
+                if (isMapFullscreen) {
+                    notifyParentFullscreen(false);
+                }
                 document.removeEventListener('keydown', handleKey);
+                if (modalEl) modalEl.remove();
             };
 
             const handleKey = (e) => {
-                if (e.key === 'Escape') closeModal();
+                if (e.key === 'Escape') {
+                    if (isMapFullscreen) {
+                        applyFullscreenUiState(false);
+                    } else {
+                        closeModal();
+                    }
+                }
             };
 
             closeBtn.addEventListener('click', closeModal);
@@ -431,7 +514,6 @@
             });
             document.addEventListener('keydown', handleKey);
 
-            let mapInstance = null;
             const markersMap = new Map();
             let currentSubMarkers = [];
 
@@ -545,8 +627,8 @@
                             <div class="amap-info-row"><span class="amap-info-label">日活学生：</span><span class="amap-info-val">${school.studentCount} 人</span></div>
                             <div class="amap-info-row"><span class="amap-info-label">上报坐标：</span><span class="amap-info-val">${school.locationCount} 个打卡点已聚合成中心</span></div>
                             <div class="amap-info-row"><span class="amap-info-label">合并坐标：</span><span class="amap-info-val">${school.center.lng.toFixed(5)}, ${school.center.lat.toFixed(5)}</span></div>
-                            <div style="margin-top: 8px; border-top: 1px dashed #e2e8f0; padding-top: 6px;">
-                                <button id="toggleScatterBtn_${school.schoolId}" style="border: 1px solid #3b82f6; background: #eff6ff; color: #2563eb; border-radius: 4px; padding: 4px 10px; font-size: 11px; cursor: pointer; width: 100%;">
+                            <div class="amap-scatter-divider">
+                                <button id="toggleScatterBtn_${school.schoolId}" class="amap-scatter-btn" type="button">
                                     🔍 展开校内学生打卡分布 (${school.points.length}人)
                                 </button>
                             </div>
