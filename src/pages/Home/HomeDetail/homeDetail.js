@@ -839,10 +839,14 @@ class DetailApp {
 
         const crashSection = document.getElementById('crashSection');
         const downloadBtn = document.getElementById('downloadCrashBtn');
+        const playAudioBtn = document.getElementById('playAudioBtn');
+        const downloadAudioBtn = document.getElementById('downloadAudioBtn');
 
         if (isEvaluationException) {
             if (crashSection) crashSection.style.display = 'block';
             if (downloadBtn) downloadBtn.style.display = 'inline-flex';
+            if (playAudioBtn) playAudioBtn.style.display = 'inline-flex';
+            if (downloadAudioBtn) downloadAudioBtn.style.display = 'inline-flex';
 
             // 1. 获取账号/用户名 (多重回退，彻底解决 undefined 问题)
             const userAccount = data.loginName || studentInfo.loginName || data.userId || studentInfo.id || studentInfo.userId || data.searchUsername || sessionStorage.getItem('autoSearchUsername') || '';
@@ -1002,15 +1006,182 @@ class DetailApp {
                     console.error('获取crash数据失败:', error);
                     document.getElementById('crashData').textContent = '获取失败: ' + (error.message || error);
                 }
+
+                // 处理评测异常对应的音频文件 (evaluation_audio/$reportTime.$ext)
+                const savedOssConfig = localStorage.getItem('oss_tool_config');
+                let audioBucket = 'zhongtai-prod';
+                let audioEndpoint = 'oss-cn-shanghai.aliyuncs.com';
+                if (savedOssConfig) {
+                    try {
+                        const conf = JSON.parse(savedOssConfig);
+                        if (conf.bucket) audioBucket = conf.bucket;
+                        if (conf.endpoint) {
+                            audioEndpoint = conf.endpoint.replace(/^https?:\/\//, '').replace(/\/$/, '');
+                        }
+                    } catch (_) {}
+                }
+
+                const audioBaseName = timestamp
+                    || (data.reportTime ? String(data.reportTime).trim() : '')
+                    || (data.report_time ? String(data.report_time).trim() : '')
+                    || (data.index !== undefined && data.index !== null ? String(data.index) : '');
+                const rawRecordPath = data.recordPath || (data.studentInfo && data.studentInfo.recordPath) || '';
+                const audioExt = (typeof rawRecordPath === 'string' && rawRecordPath.includes('.'))
+                    ? rawRecordPath.split('.').pop()
+                    : 'wav';
+                const expectedAudioFileName = audioBaseName ? `${audioBaseName}.${audioExt}` : '';
+                const audioPrefix = `usertemp/xuelianxitong/${formattedDate}/${userAccount}/evaluation_audio/`;
+
+                let audioTargetKey = expectedAudioFileName ? `${audioPrefix}${expectedAudioFileName}` : '';
+                let actualAudioFileName = expectedAudioFileName || `audio.${audioExt}`;
+                let audioPlayUrl = audioTargetKey ? `https://${audioBucket}.${audioEndpoint}/${audioTargetKey}` : '';
+                let audioDownloadUrl = '';
+                let audioNotFound = false;
+
+                if (client) {
+                    try {
+                        const audioListResult = await client.list({
+                            prefix: audioPrefix,
+                            'max-keys': 50
+                        });
+                        const audioObjects = audioListResult.objects || [];
+                        if (audioObjects.length > 0) {
+                            let matchedAudioObj = expectedAudioFileName
+                                ? audioObjects.find(obj => obj.name.endsWith('/' + expectedAudioFileName) || obj.name.endsWith(expectedAudioFileName))
+                                : null;
+                            if (!matchedAudioObj && audioBaseName) {
+                                matchedAudioObj = audioObjects.find(obj => {
+                                    const fileName = obj.name.split('/').pop() || '';
+                                    return fileName.startsWith(audioBaseName + '.') || fileName.includes(audioBaseName);
+                                });
+                            }
+                            if (!matchedAudioObj) {
+                                matchedAudioObj = audioObjects[0];
+                            }
+                            if (matchedAudioObj) {
+                                audioTargetKey = matchedAudioObj.name;
+                                actualAudioFileName = audioTargetKey.split('/').pop() || actualAudioFileName;
+                            }
+                            audioPlayUrl = client.signatureUrl(audioTargetKey, { expires: 3600 });
+                            audioDownloadUrl = client.signatureUrl(audioTargetKey, {
+                                expires: 3600,
+                                response: {
+                                    'content-disposition': `attachment; filename="${encodeURIComponent(actualAudioFileName)}"`
+                                }
+                            });
+                        } else {
+                            audioNotFound = true;
+                        }
+                    } catch (audioListErr) {
+                        console.warn('列出 OSS 评测音频文件异常，尝试直接签名:', audioListErr);
+                        if (audioTargetKey) {
+                            try {
+                                audioPlayUrl = client.signatureUrl(audioTargetKey, { expires: 3600 });
+                                audioDownloadUrl = client.signatureUrl(audioTargetKey, {
+                                    expires: 3600,
+                                    response: {
+                                        'content-disposition': `attachment; filename="${encodeURIComponent(actualAudioFileName)}"`
+                                    }
+                                });
+                            } catch (_) {}
+                        }
+                    }
+                }
+
+                console.log('评测音频目标Key:', audioTargetKey, '播放URL:', audioPlayUrl);
+
+                if (playAudioBtn) {
+                    playAudioBtn.title = audioNotFound
+                        ? '未检索到对应的评测音频文件'
+                        : `在浏览器中打开并播放: ${actualAudioFileName}`;
+                    playAudioBtn.onclick = () => {
+                        if (audioNotFound || !audioPlayUrl) {
+                            this.showToast('未检索到该时间段的评测音频文件');
+                            return;
+                        }
+                        const newWindow = window.open(audioPlayUrl, '_blank');
+                        if (!newWindow || newWindow.closed || typeof newWindow.closed === 'undefined') {
+                            const a = document.createElement('a');
+                            a.href = audioPlayUrl;
+                            a.target = '_blank';
+                            a.rel = 'noopener noreferrer';
+                            document.body.appendChild(a);
+                            a.click();
+                            document.body.removeChild(a);
+                        }
+                        this.showToast('已在浏览器打开评测音频: ' + actualAudioFileName);
+                    };
+                }
+
+                if (downloadAudioBtn) {
+                    downloadAudioBtn.title = audioNotFound
+                        ? '未检索到对应的评测音频文件'
+                        : `下载评测音频: ${actualAudioFileName}`;
+                    downloadAudioBtn.onclick = async () => {
+                        if (audioNotFound || (!audioDownloadUrl && !audioPlayUrl)) {
+                            this.showToast('未检索到该时间段的评测音频文件');
+                            return;
+                        }
+                        if (audioDownloadUrl) {
+                            const a = document.createElement('a');
+                            a.href = audioDownloadUrl;
+                            a.download = actualAudioFileName;
+                            document.body.appendChild(a);
+                            a.click();
+                            document.body.removeChild(a);
+                            this.showToast('开始下载评测音频: ' + actualAudioFileName);
+                            return;
+                        }
+                        try {
+                            const resp = await fetch(audioPlayUrl);
+                            if (resp.ok) {
+                                const blob = await resp.blob();
+                                const blobUrl = URL.createObjectURL(blob);
+                                const a = document.createElement('a');
+                                a.href = blobUrl;
+                                a.download = actualAudioFileName;
+                                document.body.appendChild(a);
+                                a.click();
+                                document.body.removeChild(a);
+                                setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
+                                this.showToast('开始下载评测音频: ' + actualAudioFileName);
+                                return;
+                            }
+                        } catch (fetchErr) {
+                            console.warn('fetch 下载音频失败，降级使用直链下载:', fetchErr);
+                        }
+                        const a = document.createElement('a');
+                        a.href = audioPlayUrl;
+                        a.download = actualAudioFileName;
+                        a.target = '_blank';
+                        a.rel = 'noopener noreferrer';
+                        document.body.appendChild(a);
+                        a.click();
+                        document.body.removeChild(a);
+                        this.showToast('开始下载评测音频: ' + actualAudioFileName);
+                    };
+                }
             } else {
                 document.getElementById('crashData').textContent = '无有效账号或日期信息，无法定位评测crash文件';
                 downloadBtn.onclick = () => {
                     alert('缺少账号或日期信息，无法下载评测 crash 文件');
                 };
+                if (playAudioBtn) {
+                    playAudioBtn.onclick = () => {
+                        this.showToast('缺少账号或日期信息，无法定位评测音频文件');
+                    };
+                }
+                if (downloadAudioBtn) {
+                    downloadAudioBtn.onclick = () => {
+                        this.showToast('缺少账号或日期信息，无法下载评测音频文件');
+                    };
+                }
             }
         } else {
             if (crashSection) crashSection.style.display = 'none';
             if (downloadBtn) downloadBtn.style.display = 'none';
+            if (playAudioBtn) playAudioBtn.style.display = 'none';
+            if (downloadAudioBtn) downloadAudioBtn.style.display = 'none';
         }
     }
 

@@ -261,6 +261,7 @@ body {
 }
 
 .user-table th {
+    background-color: #f5f7fa;
     padding: 14px 10px;
     text-align: left;
     font-weight: 600;

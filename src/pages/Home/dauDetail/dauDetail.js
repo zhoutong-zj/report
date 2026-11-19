@@ -8,6 +8,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const dauSearchInput = document.getElementById('dauSearchInput');
     const dauSchoolSelect = document.getElementById('dauSchoolSelect');
     const dauVersionSelect = document.getElementById('dauVersionSelect');
+    const dauCardSelect = document.getElementById('dauCardSelect');
     const dauVersionLegendBar = document.getElementById('dauVersionLegendBar');
     const dauVersionLegendTags = document.getElementById('dauVersionLegendTags');
     const dauSortBtn = document.getElementById('dauSortBtn');
@@ -772,6 +773,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const query = (dauSearchInput ? dauSearchInput.value.trim().toLowerCase() : '');
         const selectedSchool = (dauSchoolSelect ? dauSchoolSelect.value : 'all');
         const selectedVersion = (dauVersionSelect ? dauVersionSelect.value : 'all');
+        const selectedCard = (dauCardSelect ? dauCardSelect.value : 'all');
 
         let filteredList = currentDauList.filter(item => {
             if (selectedSchool !== 'all') {
@@ -782,6 +784,12 @@ document.addEventListener('DOMContentLoaded', () => {
             if (selectedVersion !== 'all') {
                 const itemVer = (item.appVersion || '').trim() || '-';
                 if (itemVer !== selectedVersion) {
+                    return false;
+                }
+            }
+            if (selectedCard !== 'all') {
+                const itemCard = (item.serviceName || '').trim() || '-';
+                if (itemCard !== selectedCard) {
                     return false;
                 }
             }
@@ -895,8 +903,8 @@ document.addEventListener('DOMContentLoaded', () => {
                         <td style="text-align: center;">
                             ${item.grade && item.grade !== '-' ? `<span class="dau-grade-badge">${escapeHtml(item.grade)}</span>` : '<span style="color: #909399;">-</span>'}
                         </td>
-                        <td style="text-align: center;" title="${escapeHtml(item.serviceName && item.serviceName !== '-' ? item.serviceName : '')}">
-                            ${item.serviceName && item.serviceName !== '-' ? `<span class="dau-card-badge">${escapeHtml(item.serviceName)}</span>` : '<span style="color: #909399;">-</span>'}
+                        <td style="text-align: center;">
+                            ${item.serviceName && item.serviceName !== '-' ? `<span class="dau-card-badge" data-card="${escapeHtml(item.serviceName)}" title="卡类型: ${escapeHtml(item.serviceName)} (点击快捷筛选)">${escapeHtml(item.serviceName)}</span>` : '<span style="color: #909399;">-</span>'}
                         </td>
                         <td style="text-align: center;">
                             <span class="dau-version-badge ${versionBadgeClass}" data-version="${escapeHtml(rawAppVersion)}" title="版本号: ${escapeHtml(rawAppVersion)} (点击快捷筛选)">
@@ -1459,6 +1467,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const selectedDate = dauDateInput ? dauDateInput.value : '';
         const selectedSchool = dauSchoolSelect ? dauSchoolSelect.value : 'all';
         const selectedVersion = dauVersionSelect ? dauVersionSelect.value : 'all';
+        const selectedCard = dauCardSelect ? dauCardSelect.value : 'all';
         const searchQuery = dauSearchInput ? dauSearchInput.value : '';
         const scrollY = window.scrollY || document.documentElement.scrollTop || 0;
 
@@ -1467,6 +1476,7 @@ document.addEventListener('DOMContentLoaded', () => {
             list: currentDauList,
             selectedSchool: selectedSchool,
             selectedVersion: selectedVersion,
+            selectedCard: selectedCard,
             searchQuery: searchQuery,
             sortOrder: dauSortOrder,
             activeSelectedAccount: activeSelectedAccount,
@@ -1630,6 +1640,39 @@ document.addEventListener('DOMContentLoaded', () => {
         dauVersionLegendTags.innerHTML = tagsHtml;
     }
 
+    // 9.4 Dynamic update of Card Type Select Dropdown Options
+    function updateCardSelectOptions(list, explicitVal) {
+        if (!dauCardSelect) return;
+        const currentVal = explicitVal !== undefined ? explicitVal : (dauCardSelect.value || 'all');
+
+        const cardStats = {};
+        (list || []).forEach(item => {
+            const card = (item.serviceName || '').trim() || '-';
+            cardStats[card] = (cardStats[card] || 0) + 1;
+        });
+
+        const sortedCards = Object.keys(cardStats).sort((a, b) => {
+            if (a === '-') return 1;
+            if (b === '-') return -1;
+            return (cardStats[b] - cardStats[a]) || a.localeCompare(b);
+        });
+
+        let html = `<option value="all">全部卡类型 (共 ${list ? list.length : 0} 条)</option>`;
+        sortedCards.forEach(c => {
+            const count = cardStats[c];
+            const label = c === '-' ? `未标注卡类型 (${count}人)` : `${c} (${count}人)`;
+            html += `<option value="${escapeHtml(c)}">${escapeHtml(label)}</option>`;
+        });
+
+        dauCardSelect.innerHTML = html;
+
+        if (cardStats[currentVal] !== undefined || currentVal === 'all') {
+            dauCardSelect.value = currentVal;
+        } else {
+            dauCardSelect.value = 'all';
+        }
+    }
+
     // 10. Load and refresh data
     async function loadData(forceRefresh = false) {
         const selectedDate = dauDateInput ? dauDateInput.value : '';
@@ -1672,6 +1715,11 @@ document.addEventListener('DOMContentLoaded', () => {
                     dauVersionSelect.value = cache.selectedVersion;
                 }
 
+                updateCardSelectOptions(currentDauList, cache.selectedCard);
+                if (cache.selectedCard && dauCardSelect) {
+                    dauCardSelect.value = cache.selectedCard;
+                }
+
                 if (cache.activeChartTab && cache.activeChartTab !== activeChartTab) {
                     switchChartTab(cache.activeChartTab);
                 }
@@ -1705,6 +1753,7 @@ document.addEventListener('DOMContentLoaded', () => {
         updateVersionColorMapping(currentDauList);
         updateSchoolSelectOptions(currentDauList);
         updateVersionSelectOptions(currentDauList);
+        updateCardSelectOptions(currentDauList);
         saveCurrentStateToCache();
         renderDauTable();
     }
@@ -1900,6 +1949,19 @@ document.addEventListener('DOMContentLoaded', () => {
                 const verText = versionBadge.getAttribute('data-version') || versionBadge.textContent.trim();
                 if (verText && dauVersionSelect) {
                     dauVersionSelect.value = (dauVersionSelect.value === verText) ? 'all' : verText;
+                    saveCurrentStateToCache();
+                    renderDauTable();
+                }
+                return;
+            }
+
+            // 点击卡类型徽章快捷筛选该卡类型
+            const cardBadge = e.target.closest('.dau-card-badge');
+            if (cardBadge && !e.target.closest('.dau-actions-cell')) {
+                e.stopPropagation();
+                const cardText = cardBadge.getAttribute('data-card') || cardBadge.textContent.trim();
+                if (cardText && dauCardSelect) {
+                    dauCardSelect.value = (dauCardSelect.value === cardText) ? 'all' : cardText;
                     saveCurrentStateToCache();
                     renderDauTable();
                 }
@@ -2210,6 +2272,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (dauVersionSelect) {
         dauVersionSelect.addEventListener('change', () => {
+            saveCurrentStateToCache();
+            renderDauTable();
+        });
+    }
+
+    if (dauCardSelect) {
+        dauCardSelect.addEventListener('change', () => {
             saveCurrentStateToCache();
             renderDauTable();
         });

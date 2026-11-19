@@ -396,6 +396,14 @@ body {
     text-overflow: ellipsis;
     white-space: nowrap;
     vertical-align: middle;
+    cursor: pointer;
+    transition: all 0.18s ease;
+}
+
+.dau-card-badge:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 2px 6px rgba(109, 40, 217, 0.2);
+    border-color: #c4b5fd;
 }
 
 .dau-version-badge {

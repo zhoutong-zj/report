@@ -126,6 +126,52 @@ body {
     transform: scale(0.97);
 }
 
+.play-audio-btn {
+    padding: 6px 14px;
+    background-color: #8b5cf6;
+    color: #fff;
+    border: none;
+    border-radius: 4px;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    transition: all 0.2s ease;
+}
+
+.play-audio-btn:hover {
+    background-color: #7c3aed;
+    box-shadow: 0 2px 8px rgba(139, 92, 246, 0.35);
+}
+
+.play-audio-btn:active {
+    transform: scale(0.97);
+}
+
+.download-audio-btn {
+    padding: 6px 14px;
+    background-color: #f59e0b;
+    color: #fff;
+    border: none;
+    border-radius: 4px;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    transition: all 0.2s ease;
+}
+
+.download-audio-btn:hover {
+    background-color: #d97706;
+    box-shadow: 0 2px 8px rgba(245, 158, 11, 0.35);
+}
+
+.download-audio-btn:active {
+    transform: scale(0.97);
+}
+
 .detail-content {
     display: flex;
     flex-direction: column;
@@ -324,6 +370,7 @@ body {
     display: flex;
     align-items: center;
     gap: 8px;
+    flex-wrap: wrap;
 }
 
 .copy-btn,
@@ -494,6 +541,32 @@ body {
     color: #ffffff !important;
     border-color: #0284c7 !important;
     box-shadow: 0 4px 12px rgba(2, 132, 199, 0.4) !important;
+}
+
+[data-theme="dark"] .play-audio-btn {
+    background: rgba(167, 139, 250, 0.15) !important;
+    color: #a78bfa !important;
+    border: 1px solid rgba(167, 139, 250, 0.35) !important;
+}
+
+[data-theme="dark"] .play-audio-btn:hover {
+    background: #7c3aed !important;
+    color: #ffffff !important;
+    border-color: #7c3aed !important;
+    box-shadow: 0 4px 12px rgba(124, 58, 237, 0.4) !important;
+}
+
+[data-theme="dark"] .download-audio-btn {
+    background: rgba(245, 158, 11, 0.15) !important;
+    color: #fbbf24 !important;
+    border: 1px solid rgba(245, 158, 11, 0.35) !important;
+}
+
+[data-theme="dark"] .download-audio-btn:hover {
+    background: #d97706 !important;
+    color: #ffffff !important;
+    border-color: #d97706 !important;
+    box-shadow: 0 4px 12px rgba(217, 119, 6, 0.4) !important;
 }
 
 [data-theme="dark"] .back-btn {
