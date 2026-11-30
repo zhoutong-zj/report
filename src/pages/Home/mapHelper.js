@@ -90,14 +90,13 @@
         },
 
         /**
-         * 为地图挂载底图风格切换器（暗夜 / 卫星 / 标准），夜间模式默认使用暗夜护眼底图
+         * 为地图挂载底图风格切换器（标准 / 暗夜 / 卫星），默认使用标准底图
          */
         attachBaseLayerSwitcher(L, map, containerEl) {
             const roadLayer = this.createAmapTileLayer(L);
             const satLayer = this.createAmapSatelliteLayer(L);
 
-            const isDarkTheme = document.documentElement.getAttribute('data-theme') === 'dark';
-            let currentStyle = isDarkTheme ? 'dark' : 'standard';
+            let currentStyle = 'standard';
             let activeLayer = null;
 
             const applyStyle = (style) => {
@@ -130,9 +129,9 @@
                 switcherEl = document.createElement('div');
                 switcherEl.className = 'map-style-switcher';
                 switcherEl.innerHTML = `
+                    <button type="button" class="map-style-btn" data-style="standard" title="高德标准路网底图">标准</button>
                     <button type="button" class="map-style-btn" data-style="dark" title="暗夜护眼路网底图">暗夜</button>
                     <button type="button" class="map-style-btn" data-style="satellite" title="高德卫星实景 + 路网标注">卫星</button>
-                    <button type="button" class="map-style-btn" data-style="standard" title="高德标准路网底图">标准</button>
                 `;
                 switcherEl.addEventListener('click', (e) => {
                     e.stopPropagation();
