@@ -72,6 +72,108 @@
         },
 
         /**
+         * 创建高德卫星影像 + 路网标注混合图层（免 Key、深色实景不刺眼）
+         */
+        createAmapSatelliteLayer(L) {
+            const sat = L.tileLayer('https://webst0{s}.is.autonavi.com/appmaptile?style=6&x={x}&y={y}&z={z}', {
+                subdomains: ['1', '2', '3', '4'],
+                minZoom: 3,
+                maxZoom: 18,
+                attribution: '© 高德地图 AutoNavi'
+            });
+            const road = L.tileLayer('https://webst0{s}.is.autonavi.com/appmaptile?style=8&x={x}&y={y}&z={z}', {
+                subdomains: ['1', '2', '3', '4'],
+                minZoom: 3,
+                maxZoom: 18
+            });
+            return L.layerGroup([sat, road]);
+        },
+
+        /**
+         * 为地图挂载底图风格切换器（暗夜 / 卫星 / 标准），夜间模式默认使用暗夜护眼底图
+         */
+        attachBaseLayerSwitcher(L, map, containerEl) {
+            const roadLayer = this.createAmapTileLayer(L);
+            const satLayer = this.createAmapSatelliteLayer(L);
+
+            const isDarkTheme = document.documentElement.getAttribute('data-theme') === 'dark';
+            let currentStyle = isDarkTheme ? 'dark' : 'standard';
+            let activeLayer = null;
+
+            const applyStyle = (style) => {
+                currentStyle = style;
+                if (activeLayer && map.hasLayer(activeLayer)) {
+                    map.removeLayer(activeLayer);
+                }
+
+                if (style === 'satellite') {
+                    activeLayer = satLayer;
+                    if (containerEl) containerEl.classList.remove('map-tile-dark');
+                } else {
+                    activeLayer = roadLayer;
+                    if (containerEl) containerEl.classList.toggle('map-tile-dark', style === 'dark');
+                }
+
+                activeLayer.addTo(map);
+                if (switcherEl) {
+                    switcherEl.querySelectorAll('.map-style-btn').forEach(btn => {
+                        btn.classList.toggle('is-active', btn.dataset.style === style);
+                    });
+                }
+            };
+
+            let switcherEl = null;
+            if (containerEl) {
+                const oldSwitcher = containerEl.querySelector('.map-style-switcher');
+                if (oldSwitcher) oldSwitcher.remove();
+
+                switcherEl = document.createElement('div');
+                switcherEl.className = 'map-style-switcher';
+                switcherEl.innerHTML = `
+                    <button type="button" class="map-style-btn" data-style="dark" title="暗夜护眼路网底图">暗夜</button>
+                    <button type="button" class="map-style-btn" data-style="satellite" title="高德卫星实景 + 路网标注">卫星</button>
+                    <button type="button" class="map-style-btn" data-style="standard" title="高德标准路网底图">标准</button>
+                `;
+                switcherEl.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    const btn = e.target.closest('.map-style-btn');
+                    if (btn && btn.dataset.style && btn.dataset.style !== currentStyle) {
+                        applyStyle(btn.dataset.style);
+                    }
+                });
+                containerEl.appendChild(switcherEl);
+            }
+
+            applyStyle(currentStyle);
+        },
+
+        /**
+         * 构造高德 URI API 多点标注链接（高德官方单次最多支持 10 个点）
+         */
+        buildAmapMultiMarkerUrl(points = []) {
+            const validPoints = (points || [])
+                .filter(p => p && !isNaN(parseFloat(p.lng)) && !isNaN(parseFloat(p.lat)))
+                .slice(0, 10);
+
+            if (validPoints.length === 0) return '';
+
+            if (validPoints.length === 1) {
+                const p = validPoints[0];
+                const name = String(p.name || '定位点').trim();
+                return `https://uri.amap.com/marker?position=${Number(p.lng).toFixed(6)},${Number(p.lat).toFixed(6)}&name=${encodeURIComponent(name)}&src=train-report-web&callnative=0`;
+            }
+
+            const markersParam = validPoints.map(p => {
+                const safeName = String(p.name || '定位点')
+                    .replace(/[|,]/g, ' ')
+                    .trim();
+                return `${Number(p.lng).toFixed(6)},${Number(p.lat).toFixed(6)},${encodeURIComponent(safeName)}`;
+            }).join('|');
+
+            return `https://uri.amap.com/marker?markers=${markersParam}&src=train-report-web&callnative=0`;
+        },
+
+        /**
          * 计算两点间的大致球面距离（单位：米）
          */
         getDistance(lat1, lng1, lat2, lng2) {
@@ -82,6 +184,69 @@
             const s = 2 * Math.asin(Math.sqrt(Math.pow(Math.sin(a / 2), 2) +
                 Math.cos(radLat1) * Math.cos(radLat2) * Math.pow(Math.sin(b / 2), 2)));
             return s * 6378137;
+        },
+
+        /**
+         * 复制文本到剪贴板，并在触发按钮上给出已复制状态反馈
+         */
+        copyText(text, triggerBtn) {
+            const value = String(text || '').trim();
+            if (!value) return Promise.resolve(false);
+
+            const fallbackCopy = () => {
+                const textarea = document.createElement('textarea');
+                textarea.value = value;
+                textarea.setAttribute('readonly', '');
+                textarea.style.position = 'fixed';
+                textarea.style.top = '-9999px';
+                textarea.style.left = '-9999px';
+                document.body.appendChild(textarea);
+                textarea.select();
+                let ok = false;
+                try {
+                    ok = document.execCommand('copy');
+                } catch (_) {
+                    ok = false;
+                }
+                document.body.removeChild(textarea);
+                return ok;
+            };
+
+            const onCopied = () => {
+                if (!triggerBtn) return;
+                if (!triggerBtn.dataset.originalHtml) {
+                    triggerBtn.dataset.originalHtml = triggerBtn.innerHTML;
+                }
+                if (triggerBtn._copyResetTimer) {
+                    clearTimeout(triggerBtn._copyResetTimer);
+                }
+                const isInline = triggerBtn.classList.contains('map-inline-copy-btn');
+                triggerBtn.classList.add('is-copied');
+                triggerBtn.innerHTML = isInline
+                    ? '✓ 已复制'
+                    : `<svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg><span>已复制</span>`;
+                triggerBtn._copyResetTimer = setTimeout(() => {
+                    triggerBtn.classList.remove('is-copied');
+                    if (triggerBtn.dataset.originalHtml) {
+                        triggerBtn.innerHTML = triggerBtn.dataset.originalHtml;
+                    }
+                }, 1500);
+            };
+
+            if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+                return navigator.clipboard.writeText(value).then(() => {
+                    onCopied();
+                    return true;
+                }).catch(() => {
+                    const ok = fallbackCopy();
+                    if (ok) onCopied();
+                    return ok;
+                });
+            }
+
+            const ok = fallbackCopy();
+            if (ok) onCopied();
+            return Promise.resolve(ok);
         },
 
         /**
@@ -238,6 +403,12 @@
                                 <span class="map-header-badge">${schoolName}</span>
                             </div>
                             <div class="map-header-actions">
+                                <button class="map-btn-secondary map-copy-btn" id="copySingleCoordBtn" type="button" title="复制经纬度：${coordText}">
+                                    <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor">
+                                        <path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"/>
+                                    </svg>
+                                    <span>复制经纬度</span>
+                                </button>
                                 <a href="${externalAmapUrl}" target="_blank" class="map-btn-secondary" title="在高德官网新标签打开查看详细街景导航">
                                     <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor">
                                         <path d="M19 19H5V5h7V3H5c-1.11 0-2 .9-2 2v14c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2v-7h-2v7zM14 3v2h3.59l-9.83 9.83 1.41 1.41L19 6.41V10h2V3h-7z"/>
@@ -255,7 +426,7 @@
                                     <span>正在加载高德高清地图底图...</span>
                                 </div>
                                 <div class="map-floating-bar">
-                                    <span><strong>坐标：</strong>${coordText}</span>
+                                    <span class="map-coord-group"><strong>坐标：</strong>${coordText}<button type="button" class="map-inline-copy-btn" data-copy-coord="${coordText}" title="复制经纬度">复制</button></span>
                                     <span><strong>上报时间：</strong>${updateTime}</span>
                                     <span><strong>账号：</strong>${loginName}</span>
                                 </div>
@@ -268,6 +439,7 @@
             document.body.insertAdjacentHTML('beforeend', modalHtml);
             const modalEl = document.getElementById('mapSingleStudentModal');
             const closeBtn = document.getElementById('closeSingleMapBtn');
+            const copyHeaderBtn = document.getElementById('copySingleCoordBtn');
             const loadingEl = document.getElementById('singleMapLoading');
 
             const closeModal = () => {
@@ -279,8 +451,21 @@
                 if (e.key === 'Escape') closeModal();
             };
 
+            if (copyHeaderBtn) {
+                copyHeaderBtn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    this.copyText(coordText, copyHeaderBtn);
+                });
+            }
+
             closeBtn.addEventListener('click', closeModal);
             modalEl.addEventListener('click', (e) => {
+                const inlineCopyBtn = e.target.closest('.map-inline-copy-btn');
+                if (inlineCopyBtn) {
+                    e.stopPropagation();
+                    this.copyText(inlineCopyBtn.dataset.copyCoord, inlineCopyBtn);
+                    return;
+                }
                 if (e.target === modalEl) closeModal();
             });
             document.addEventListener('keydown', handleKey);
@@ -295,8 +480,9 @@
                     zoomControl: true
                 });
 
-                // 添加高德官方免Key切片图层
-                MapHelper.createAmapTileLayer(L).addTo(map);
+                // 添加高德官方免Key切片图层并挂载底图切换器（暗夜 / 卫星 / 标准）
+                const singleCanvasContainer = modalEl ? modalEl.querySelector('.map-canvas-container') : null;
+                MapHelper.attachBaseLayerSwitcher(L, map, singleCanvasContainer);
 
                 // 纯正“倒水滴”定位 Marker (顶部正圆饱满，底部自然顺滑收束成尖角)
                 const pinHtml = `
@@ -328,7 +514,7 @@
                     <div class="amap-info-custom" style="padding: 4px 6px;">
                         <div class="amap-info-title">📍 ${studentName} (${loginName})</div>
                         <div class="amap-info-row"><span class="amap-info-label">所属学校：</span><span class="amap-info-val">${schoolName}</span></div>
-                        <div class="amap-info-row"><span class="amap-info-label">经纬度：</span><span class="amap-info-val">${coordText}</span></div>
+                        <div class="amap-info-row"><span class="amap-info-label">经纬度：</span><span class="amap-info-val amap-info-coord-val"><span>${coordText}</span><button type="button" class="map-inline-copy-btn" data-copy-coord="${coordText}" title="复制经纬度">复制</button></span></div>
                         <div class="amap-info-row"><span class="amap-info-label">定位时间：</span><span class="amap-info-val">${updateTime}</span></div>
                     </div>
                 `;
@@ -380,6 +566,21 @@
                                 <span class="map-header-badge">${dateStr} · 共 ${aggregatedSchools.length} 所学校 (${schoolsWithLocation.length} 所已定位)</span>
                             </div>
                             <div class="map-header-actions">
+                                <button class="map-btn-secondary map-copy-btn" id="copySchoolCoordBtn" type="button" style="display: none;" title="复制当前选中学校的经纬度">
+                                    <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor">
+                                        <path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"/>
+                                    </svg>
+                                    <span>复制经纬度</span>
+                                </button>
+                                <div class="map-amap-dropdown" id="openSchoolAmapWrapper">
+                                    <button class="map-btn-secondary" id="openSchoolAmapBtn" type="button" title="将已定位学校经纬度带入高德地图查看（高德单次最多支持10个点）">
+                                        <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor">
+                                            <path d="M19 19H5V5h7V3H5c-1.11 0-2 .9-2 2v14c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2v-7h-2v7zM14 3v2h3.59l-9.83 9.83 1.41 1.41L19 6.41V10h2V3h-7z"/>
+                                        </svg>
+                                        <span>高德地图打开</span>
+                                    </button>
+                                    <div class="map-amap-batch-menu" id="schoolAmapBatchMenu" style="display: none;"></div>
+                                </div>
                                 <button class="map-btn-secondary map-fullscreen-btn" id="toggleSchoolMapFullscreenBtn" type="button" title="全屏显示地图">
                                     <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor">
                                         <path d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z"/>
@@ -424,6 +625,9 @@
             const modalEl = document.getElementById('mapSchoolDauModal');
             const dialogEl = modalEl ? modalEl.querySelector('.map-modal-dialog') : null;
             const closeBtn = document.getElementById('closeFullMapBtn');
+            const copySchoolHeaderBtn = document.getElementById('copySchoolCoordBtn');
+            const openSchoolAmapBtn = document.getElementById('openSchoolAmapBtn');
+            const schoolAmapBatchMenu = document.getElementById('schoolAmapBatchMenu');
             const fullscreenBtn = document.getElementById('toggleSchoolMapFullscreenBtn');
             const sidePanelEl = document.getElementById('mapSidePanel');
             const toggleSidePanelBtn = document.getElementById('toggleMapSidePanelBtn');
@@ -433,6 +637,114 @@
 
             let mapInstance = null;
             let isMapFullscreen = false;
+            let activeSchoolCoord = '';
+
+            const getFilteredLocatedSchools = () => {
+                const keyword = (searchInput ? searchInput.value : '').trim().toLowerCase();
+                return schoolsWithLocation.filter(s => !keyword || s.schoolName.toLowerCase().includes(keyword));
+            };
+
+            const hideAmapBatchMenu = () => {
+                if (schoolAmapBatchMenu) {
+                    schoolAmapBatchMenu.style.display = 'none';
+                }
+            };
+
+            if (openSchoolAmapBtn) {
+                openSchoolAmapBtn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    const targets = getFilteredLocatedSchools();
+                    if (targets.length === 0) {
+                        alert('当前没有可带入高德地图的有效学校经纬度');
+                        return;
+                    }
+
+                    // 高德官方 URI API 单次最多支持 10 个点
+                    if (targets.length <= 10) {
+                        hideAmapBatchMenu();
+                        const url = this.buildAmapMultiMarkerUrl(
+                            targets.map(s => ({
+                                lng: s.center.lng,
+                                lat: s.center.lat,
+                                name: `${s.schoolName}(${s.studentCount}人)`
+                            }))
+                        );
+                        if (url) window.open(url, '_blank', 'noopener,noreferrer');
+                        return;
+                    }
+
+                    // 超过 10 所时，展开每 10 所一组的分批打开菜单
+                    if (schoolAmapBatchMenu) {
+                        const isOpen = schoolAmapBatchMenu.style.display === 'block';
+                        if (isOpen) {
+                            hideAmapBatchMenu();
+                            return;
+                        }
+
+                        const batchSize = 10;
+                        const batches = [];
+                        for (let i = 0; i < targets.length; i += batchSize) {
+                            const chunk = targets.slice(i, i + batchSize);
+                            const startIdx = i + 1;
+                            const endIdx = i + chunk.length;
+                            const url = this.buildAmapMultiMarkerUrl(
+                                chunk.map(s => ({
+                                    lng: s.center.lng,
+                                    lat: s.center.lat,
+                                    name: `${s.schoolName}(${s.studentCount}人)`
+                                }))
+                            );
+                            batches.push({ startIdx, endIdx, count: chunk.length, url });
+                        }
+
+                        schoolAmapBatchMenu.innerHTML = `
+                            <div class="map-amap-batch-tip">共 ${targets.length} 所已定位学校（高德单次上限 10 个点）</div>
+                            ${batches.map(b => `
+                                <a class="map-amap-batch-item" href="${b.url}" target="_blank" rel="noopener noreferrer">
+                                    <span>打开第 ${b.startIdx} - ${b.endIdx} 所</span>
+                                    <span class="map-amap-batch-count">${b.count} 个点</span>
+                                </a>
+                            `).join('')}
+                        `;
+                        schoolAmapBatchMenu.style.display = 'block';
+                    }
+                });
+            }
+
+            if (schoolAmapBatchMenu) {
+                schoolAmapBatchMenu.addEventListener('click', (e) => {
+                    if (e.target.closest('.map-amap-batch-item')) {
+                        hideAmapBatchMenu();
+                    } else {
+                        e.stopPropagation();
+                    }
+                });
+            }
+
+            const setActiveSchoolForCopy = (school) => {
+                if (!copySchoolHeaderBtn) return;
+                if (!school || !school.center) {
+                    activeSchoolCoord = '';
+                    copySchoolHeaderBtn.style.display = 'none';
+                    return;
+                }
+                activeSchoolCoord = `${school.center.lng.toFixed(6)}, ${school.center.lat.toFixed(6)}`;
+                copySchoolHeaderBtn.style.display = 'inline-flex';
+                copySchoolHeaderBtn.title = `复制 ${school.schoolName} 经纬度：${activeSchoolCoord}`;
+            };
+
+            if (schoolsWithLocation.length === 1) {
+                setActiveSchoolForCopy(schoolsWithLocation[0]);
+            }
+
+            if (copySchoolHeaderBtn) {
+                copySchoolHeaderBtn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    if (activeSchoolCoord) {
+                        this.copyText(activeSchoolCoord, copySchoolHeaderBtn);
+                    }
+                });
+            }
 
             const enterFullscreenSvg = `<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z"/></svg><span>全屏地图</span>`;
             const exitFullscreenSvg = `<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M5 16h3v3h2v-5H5v2zm3-8H5v2h5V5H8v3zm6 11h2v-3h3v-2h-5v5zm2-11V5h-2v5h5V8h-3z"/></svg><span>退出全屏</span>`;
@@ -510,6 +822,15 @@
 
             closeBtn.addEventListener('click', closeModal);
             modalEl.addEventListener('click', (e) => {
+                if (!e.target.closest('#openSchoolAmapWrapper')) {
+                    hideAmapBatchMenu();
+                }
+                const inlineCopyBtn = e.target.closest('.map-inline-copy-btn');
+                if (inlineCopyBtn) {
+                    e.stopPropagation();
+                    this.copyText(inlineCopyBtn.dataset.copyCoord, inlineCopyBtn);
+                    return;
+                }
                 if (e.target === modalEl) closeModal();
             });
             document.addEventListener('keydown', handleKey);
@@ -556,6 +877,7 @@
 
                         schoolUl.querySelectorAll('.map-school-item').forEach(el => el.classList.remove('active'));
                         li.classList.add('active');
+                        setActiveSchoolForCopy(target);
 
                         if (mapInstance) {
                             mapInstance.setView([target.center.lat, target.center.lng], 15);
@@ -586,8 +908,9 @@
                     zoomControl: true
                 });
 
-                // 添加高德官方切片底图（无Key、带街道商铺全高清中文标注）
-                MapHelper.createAmapTileLayer(L).addTo(mapInstance);
+                // 添加高德官方切片底图并挂载底图切换器（暗夜 / 卫星 / 标准）
+                const fullCanvasContainer = modalEl ? modalEl.querySelector('.map-canvas-container') : null;
+                MapHelper.attachBaseLayerSwitcher(L, mapInstance, fullCanvasContainer);
 
                 const boundsGroup = [];
 
@@ -620,17 +943,27 @@
 
                     const marker = L.marker(latLng, { icon: schoolIcon }).addTo(mapInstance);
 
+                    const schoolCoordText = `${school.center.lng.toFixed(6)}, ${school.center.lat.toFixed(6)}`;
+                    const schoolAmapUrl = MapHelper.buildAmapMultiMarkerUrl([{
+                        lng: school.center.lng,
+                        lat: school.center.lat,
+                        name: school.schoolName
+                    }]);
+
                     // 弹出气泡
                     const infoContent = `
                         <div class="amap-info-custom">
                             <div class="amap-info-title">🏫 ${school.schoolName}</div>
                             <div class="amap-info-row"><span class="amap-info-label">日活学生：</span><span class="amap-info-val">${school.studentCount} 人</span></div>
                             <div class="amap-info-row"><span class="amap-info-label">上报坐标：</span><span class="amap-info-val">${school.locationCount} 个打卡点已聚合成中心</span></div>
-                            <div class="amap-info-row"><span class="amap-info-label">合并坐标：</span><span class="amap-info-val">${school.center.lng.toFixed(5)}, ${school.center.lat.toFixed(5)}</span></div>
-                            <div class="amap-scatter-divider">
+                            <div class="amap-info-row"><span class="amap-info-label">合并坐标：</span><span class="amap-info-val amap-info-coord-val"><span>${schoolCoordText}</span><button type="button" class="map-inline-copy-btn" data-copy-coord="${schoolCoordText}" title="复制经纬度">复制</button></span></div>
+                            <div class="amap-scatter-divider amap-popup-actions">
                                 <button id="toggleScatterBtn_${school.schoolId}" class="amap-scatter-btn" type="button">
                                     🔍 展开校内学生打卡分布 (${school.points.length}人)
                                 </button>
+                                <a href="${schoolAmapUrl}" target="_blank" rel="noopener noreferrer" class="amap-scatter-btn amap-open-link-btn">
+                                    🗺️ 在高德地图查看该校
+                                </a>
                             </div>
                         </div>
                     `;
@@ -638,6 +971,7 @@
                     marker.bindPopup(infoContent);
 
                     marker.on('popupopen', () => {
+                        setActiveSchoolForCopy(school);
                         setTimeout(() => {
                             const btn = document.getElementById(`toggleScatterBtn_${school.schoolId}`);
                             if (btn) {

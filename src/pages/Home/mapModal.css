@@ -145,6 +145,158 @@
     border-color: #94a3b8;
 }
 
+.map-copy-btn.is-copied {
+    color: #15803d;
+    background: #f0fdf4;
+    border-color: #86efac;
+}
+
+.map-coord-group,
+.amap-info-coord-val {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.map-inline-copy-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1px 6px;
+    font-size: 11px;
+    line-height: 1.4;
+    color: #2563eb;
+    background: #eff6ff;
+    border: 1px solid #bfdbfe;
+    border-radius: 4px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    white-space: nowrap;
+}
+
+.map-inline-copy-btn:hover {
+    background: #2563eb;
+    border-color: #2563eb;
+    color: #ffffff;
+}
+
+.map-inline-copy-btn.is-copied {
+    background: #f0fdf4;
+    border-color: #86efac;
+    color: #15803d;
+}
+
+/* 高德多点分批打开下拉菜单 */
+.map-amap-dropdown {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+}
+
+.map-amap-batch-menu {
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    min-width: 220px;
+    max-height: 300px;
+    overflow-y: auto;
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 10px;
+    box-shadow: 0 12px 28px rgba(15, 23, 42, 0.18);
+    padding: 6px;
+    z-index: 1200;
+}
+
+.map-amap-batch-tip {
+    font-size: 11px;
+    color: #64748b;
+    padding: 4px 8px 6px;
+    border-bottom: 1px solid #e2e8f0;
+    margin-bottom: 4px;
+}
+
+.map-amap-batch-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 7px 10px;
+    border-radius: 6px;
+    font-size: 12px;
+    color: #1e293b;
+    text-decoration: none;
+    transition: background 0.15s ease, color 0.15s ease;
+}
+
+.map-amap-batch-item:hover {
+    background: #eff6ff;
+    color: #2563eb;
+}
+
+.map-amap-batch-count {
+    font-size: 11px;
+    color: #64748b;
+}
+
+/* 底图切换器（暗夜 / 卫星 / 标准） */
+.map-style-switcher {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    z-index: 500;
+    display: inline-flex;
+    align-items: center;
+    padding: 3px;
+    gap: 2px;
+    background: rgba(255, 255, 255, 0.94);
+    backdrop-filter: blur(8px);
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.14);
+}
+
+.map-style-btn {
+    border: none;
+    background: transparent;
+    color: #475569;
+    font-size: 12px;
+    font-weight: 500;
+    padding: 4px 10px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.18s ease;
+    line-height: 1.4;
+}
+
+.map-style-btn:hover {
+    color: #0f172a;
+    background: #f1f5f9;
+}
+
+.map-style-btn.is-active {
+    background: #2563eb;
+    color: #ffffff;
+}
+
+/* 暗夜护眼底图滤镜：仅作用于底图瓦片层，不影响定位针和弹窗气泡 */
+.map-canvas-container.map-tile-dark .leaflet-tile-pane {
+    filter: invert(100%) hue-rotate(180deg) brightness(88%) contrast(88%) saturate(80%);
+}
+
+/* 气泡内双操作按钮排列 */
+.amap-popup-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.amap-open-link-btn {
+    display: block;
+    box-sizing: border-box;
+    text-align: center;
+    text-decoration: none;
+}
+
 .map-close-btn {
     width: 32px;
     height: 32px;
@@ -684,6 +836,74 @@
     background: #1e2c45;
     border-color: #38bdf8;
     color: #f8fafc;
+}
+
+[data-theme="dark"] .map-copy-btn.is-copied {
+    background: rgba(34, 197, 94, 0.16);
+    border-color: rgba(74, 222, 128, 0.5);
+    color: #4ade80;
+}
+
+[data-theme="dark"] .map-inline-copy-btn {
+    background: rgba(56, 189, 248, 0.14);
+    border-color: rgba(56, 189, 248, 0.4);
+    color: #38bdf8;
+}
+
+[data-theme="dark"] .map-inline-copy-btn:hover {
+    background: #2563eb;
+    border-color: #2563eb;
+    color: #ffffff;
+}
+
+[data-theme="dark"] .map-inline-copy-btn.is-copied {
+    background: rgba(34, 197, 94, 0.16);
+    border-color: rgba(74, 222, 128, 0.5);
+    color: #4ade80;
+}
+
+[data-theme="dark"] .map-amap-batch-menu {
+    background: #131c2e;
+    border-color: #2c3e5a;
+    box-shadow: 0 14px 32px rgba(0, 0, 0, 0.55);
+}
+
+[data-theme="dark"] .map-amap-batch-tip {
+    color: #94a3b8;
+    border-bottom-color: #24344d;
+}
+
+[data-theme="dark"] .map-amap-batch-item {
+    color: #e2e8f0;
+}
+
+[data-theme="dark"] .map-amap-batch-item:hover {
+    background: rgba(56, 189, 248, 0.16);
+    color: #38bdf8;
+}
+
+[data-theme="dark"] .map-amap-batch-count {
+    color: #94a3b8;
+}
+
+[data-theme="dark"] .map-style-switcher {
+    background: rgba(15, 23, 42, 0.9);
+    border-color: #2c3e5a;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+}
+
+[data-theme="dark"] .map-style-btn {
+    color: #94a3b8;
+}
+
+[data-theme="dark"] .map-style-btn:hover {
+    color: #f8fafc;
+    background: #1e2c45;
+}
+
+[data-theme="dark"] .map-style-btn.is-active {
+    background: #2563eb;
+    color: #ffffff;
 }
 
 [data-theme="dark"] .map-fullscreen-btn.is-active {
