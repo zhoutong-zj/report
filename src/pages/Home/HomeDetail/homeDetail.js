@@ -590,6 +590,42 @@ class DetailApp {
         return str;
     }
 
+    formatGrade(gradeInput) {
+        if (!gradeInput && gradeInput !== 0) return '-';
+        const str = String(gradeInput).trim();
+        if (!str || str === '-') return '-';
+        const gradeMap = {
+            'onegrade': '一年级',
+            'twograde': '二年级',
+            'threegrade': '三年级',
+            'fourgrade': '四年级',
+            'fivegrade': '五年级',
+            'sixgrade': '六年级',
+            'sevengrade': '七年级',
+            'eightgrade': '八年级',
+            'ninegrade': '九年级',
+            'grade1': '一年级',
+            'grade2': '二年级',
+            'grade3': '三年级',
+            'grade4': '四年级',
+            'grade5': '五年级',
+            'grade6': '六年级',
+            'grade7': '七年级',
+            'grade8': '八年级',
+            'grade9': '九年级',
+            '1': '一年级',
+            '2': '二年级',
+            '3': '三年级',
+            '4': '四年级',
+            '5': '五年级',
+            '6': '六年级',
+            '7': '七年级',
+            '8': '八年级',
+            '9': '九年级'
+        };
+        return gradeMap[str.toLowerCase()] || str;
+    }
+
     async renderDetail(data) {
         const exceptionType = data.exceptionType || reportTypeMapping[data.reportType] || data.sourceExceptionType || 'dataException';
         const color = exceptionTypeColors[exceptionType] || '#909399';
@@ -604,6 +640,11 @@ class DetailApp {
         document.getElementById('schoolName').textContent = studentInfo.shopName || data.shopName || studentInfo.schoolName || data.schoolName || '-';
         document.getElementById('schoolId').textContent = studentInfo.shopId || data.shopId || studentInfo.schoolId || data.schoolId || '-';
         document.getElementById('teacherName').textContent = studentInfo.teacherName || data.teacherName || '-';
+        const gradeNameEl = document.getElementById('gradeName');
+        if (gradeNameEl) {
+            const rawGrade = studentInfo.gradeName || data.gradeName || studentInfo.grade || data.grade || studentInfo.className || data.className || '';
+            gradeNameEl.textContent = this.formatGrade(rawGrade);
+        }
         document.getElementById('serviceName').textContent = studentInfo.serviceName || data.serviceName || '-';
         
         const identityEl = document.getElementById('identity');

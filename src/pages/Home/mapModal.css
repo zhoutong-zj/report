@@ -53,7 +53,9 @@
 }
 
 /* 全屏地图模式（铺满整个浏览器内容区，保留弹框完整内容） */
-.map-modal-dialog.is-map-fullscreen {
+.map-modal-dialog.is-map-fullscreen,
+.map-modal-dialog:fullscreen,
+.map-modal-dialog:-webkit-full-screen {
     width: 100vw !important;
     height: 100vh !important;
     max-width: 100vw !important;
@@ -71,6 +73,17 @@
     color: #1d4ed8;
     background: #dbeafe;
     border-color: #60a5fa;
+}
+
+.map-screenshot-btn.is-captured {
+    color: #059669;
+    background: #ecfdf5;
+    border-color: #6ee7b7;
+}
+
+.map-screenshot-btn:disabled {
+    opacity: 0.7;
+    cursor: wait;
 }
 
 /* 顶栏 */
@@ -588,6 +601,16 @@
     background: #dbeafe;
 }
 
+.amap-scatter-btn.is-expanded {
+    border-color: #f59e0b;
+    background: #fffbeb;
+    color: #d97706;
+}
+
+.amap-scatter-btn.is-expanded:hover {
+    background: #fef3c7;
+}
+
 /* =========================================================
    纯正“倒水滴”定位标记（Inverted Teardrop Map Pin）
    上面圆圆的如饱满水滴，下方顺滑收成尖角正对坐标
@@ -802,8 +825,16 @@
     box-shadow: 0 24px 56px rgba(0, 0, 0, 0.65);
 }
 
-[data-theme="dark"] .map-modal-dialog.is-map-fullscreen {
+[data-theme="dark"] .map-modal-dialog.is-map-fullscreen,
+[data-theme="dark"] .map-modal-dialog:fullscreen,
+[data-theme="dark"] .map-modal-dialog:-webkit-full-screen {
     border: none;
+}
+
+[data-theme="dark"] .map-screenshot-btn.is-captured {
+    color: #34d399;
+    background: rgba(16, 185, 129, 0.16);
+    border-color: rgba(52, 211, 153, 0.5);
 }
 
 [data-theme="dark"] .map-modal-header {
@@ -1062,6 +1093,18 @@
     background: rgba(56, 189, 248, 0.24);
     border-color: #38bdf8;
     color: #7dd3fc;
+}
+
+[data-theme="dark"] .amap-scatter-btn.is-expanded {
+    background: rgba(245, 158, 11, 0.16);
+    border-color: rgba(245, 158, 11, 0.5);
+    color: #fbbf24;
+}
+
+[data-theme="dark"] .amap-scatter-btn.is-expanded:hover {
+    background: rgba(245, 158, 11, 0.26);
+    border-color: #fbbf24;
+    color: #fde68a;
 }
 
 [data-theme="dark"] .school-teardrop-label {

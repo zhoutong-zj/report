@@ -586,6 +586,18 @@
                                     </svg>
                                     <span>全屏地图</span>
                                 </button>
+                                <button class="map-btn-secondary map-fullscreen-btn" id="toggleBrowserFullscreenBtn" type="button" title="整个屏幕全屏显示">
+                                    <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor">
+                                        <path d="M21 3H3c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h5v2h8v-2h5c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 14H3V5h18v12z"/>
+                                    </svg>
+                                    <span>整屏全屏</span>
+                                </button>
+                                <button class="map-btn-secondary map-screenshot-btn" id="captureMapScreenBtn" type="button" title="截取当前屏幕并保存为图片">
+                                    <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor">
+                                        <path d="M9 2L7.17 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2h-3.17L15 2H9zm3 15c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.65 0-3 1.35-3 3s1.35 3 3 3 3-1.35 3-3-1.35-3-3-3z"/>
+                                    </svg>
+                                    <span>截图</span>
+                                </button>
                                 <button class="map-close-btn" id="closeFullMapBtn" title="关闭 (Esc)">✕</button>
                             </div>
                         </div>
@@ -628,6 +640,8 @@
             const openSchoolAmapBtn = document.getElementById('openSchoolAmapBtn');
             const schoolAmapBatchMenu = document.getElementById('schoolAmapBatchMenu');
             const fullscreenBtn = document.getElementById('toggleSchoolMapFullscreenBtn');
+            const browserFullscreenBtn = document.getElementById('toggleBrowserFullscreenBtn');
+            const screenshotBtn = document.getElementById('captureMapScreenBtn');
             const sidePanelEl = document.getElementById('mapSidePanel');
             const toggleSidePanelBtn = document.getElementById('toggleMapSidePanelBtn');
             const loadingEl = document.getElementById('fullMapLoading');
@@ -791,6 +805,292 @@
                 });
             }
 
+            // 整个屏幕全屏（浏览器原生 Fullscreen API，兼容 iframe 未刷新场景）
+            const enterBrowserFullscreenSvg = `<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M21 3H3c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h5v2h8v-2h5c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 14H3V5h18v12z"/></svg><span>整屏全屏</span>`;
+            const exitBrowserFullscreenSvg = `<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M5 16h3v3h2v-5H5v2zm3-8H5v2h5V5H8v3zm6 11h2v-3h3v-2h-5v5zm2-11V5h-2v5h5V8h-3z"/></svg><span>退出整屏</span>`;
+
+            const getTopDocument = () => {
+                try {
+                    if (window.top && window.top !== window && window.top.document) {
+                        return window.top.document;
+                    }
+                } catch (_) { }
+                return null;
+            };
+            const topDoc = getTopDocument();
+            let autoEnabledMapFsForBrowserFs = false;
+
+            const getDocFullscreenEl = (doc) => (
+                doc ? (
+                    doc.fullscreenElement ||
+                    doc.webkitFullscreenElement ||
+                    doc.mozFullScreenElement ||
+                    doc.msFullscreenElement ||
+                    null
+                ) : null
+            );
+
+            const getNativeFullscreenEl = () => (
+                getDocFullscreenEl(document) || getDocFullscreenEl(topDoc)
+            );
+
+            const exitDocFullscreen = async (doc) => {
+                if (!doc || !getDocFullscreenEl(doc)) return;
+                if (doc.exitFullscreen) {
+                    await doc.exitFullscreen();
+                } else if (doc.webkitExitFullscreen) {
+                    await doc.webkitExitFullscreen();
+                } else if (doc.mozCancelFullScreen) {
+                    await doc.mozCancelFullScreen();
+                } else if (doc.msExitFullscreen) {
+                    await doc.msExitFullscreen();
+                }
+            };
+
+            const exitNativeFullscreen = async () => {
+                try {
+                    await exitDocFullscreen(document);
+                    await exitDocFullscreen(topDoc);
+                } catch (err) {
+                    console.warn('退出整屏全屏失败:', err);
+                }
+            };
+
+            const requestElFullscreen = async (el) => {
+                if (!el) throw new Error('无可用全屏节点');
+                const reqFs = el.requestFullscreen ||
+                    el.webkitRequestFullscreen ||
+                    el.mozRequestFullScreen ||
+                    el.msRequestFullscreen;
+                if (!reqFs) throw new Error('当前浏览器不支持原生全屏 API');
+                return await reqFs.call(el);
+            };
+
+            const syncBrowserFullscreenBtn = () => {
+                const isNativeFs = !!getNativeFullscreenEl();
+                // 截图过程中 Chrome 会临时退出原生全屏，此时保持地图铺满不恢复外层左侧菜单栏
+                if (!isNativeFs && autoEnabledMapFsForBrowserFs && !isCapturingScreen) {
+                    autoEnabledMapFsForBrowserFs = false;
+                    if (isMapFullscreen) {
+                        applyFullscreenUiState(false);
+                    }
+                }
+                if (browserFullscreenBtn) {
+                    browserFullscreenBtn.classList.toggle('is-active', isNativeFs);
+                    browserFullscreenBtn.innerHTML = isNativeFs ? exitBrowserFullscreenSvg : enterBrowserFullscreenSvg;
+                    browserFullscreenBtn.title = isNativeFs ? '退出整个屏幕全屏 (Esc)' : '整个屏幕全屏显示';
+                }
+                refreshMapSize();
+            };
+
+            document.addEventListener('fullscreenchange', syncBrowserFullscreenBtn);
+            document.addEventListener('webkitfullscreenchange', syncBrowserFullscreenBtn);
+            if (topDoc) {
+                topDoc.addEventListener('fullscreenchange', syncBrowserFullscreenBtn);
+                topDoc.addEventListener('webkitfullscreenchange', syncBrowserFullscreenBtn);
+            }
+
+            if (browserFullscreenBtn) {
+                browserFullscreenBtn.addEventListener('click', async (e) => {
+                    e.stopPropagation();
+                    if (getNativeFullscreenEl()) {
+                        await exitNativeFullscreen();
+                        return;
+                    }
+
+                    // 进入整屏全屏前先同步铺满地图并隐藏外层左侧菜单栏，避免截图或系统弹窗退出原生全屏时露出左侧菜单栏
+                    const wasMapFs = isMapFullscreen;
+                    if (!wasMapFs) {
+                        applyFullscreenUiState(true);
+                        autoEnabledMapFsForBrowserFs = true;
+                    }
+
+                    const rollbackAutoMapFs = () => {
+                        if (autoEnabledMapFsForBrowserFs) {
+                            autoEnabledMapFsForBrowserFs = false;
+                            applyFullscreenUiState(false);
+                        }
+                    };
+
+                    const isSelfFsEnabled = !!(
+                        document.fullscreenEnabled ||
+                        document.webkitFullscreenEnabled ||
+                        document.mozFullScreenEnabled ||
+                        document.msFullscreenEnabled
+                    );
+
+                    // 关键：必须在用户点击的同步调用栈内直接选择可用目标，避免先 await 失败丢失用户手势
+                    if (isSelfFsEnabled) {
+                        try {
+                            await requestElFullscreen(dialogEl || document.documentElement);
+                            return;
+                        } catch (innerErr) {
+                            console.warn('当前文档进入全屏失败:', innerErr);
+                        }
+                    }
+
+                    if (topDoc && topDoc.documentElement) {
+                        try {
+                            await requestElFullscreen(topDoc.documentElement);
+                            return;
+                        } catch (topErr) {
+                            rollbackAutoMapFs();
+                            console.error('顶层窗口进入整屏全屏失败:', topErr);
+                            alert(`进入整屏全屏失败：${topErr && topErr.message ? topErr.message : '请按 Cmd+Shift+R / Ctrl+F5 强制刷新整个页面后重试'}`);
+                            return;
+                        }
+                    }
+
+                    // 若处于不可直接访问 topDoc 的场景（如 file://），通知父页面执行全屏
+                    try {
+                        if (window.parent && window.parent !== window) {
+                            window.parent.postMessage({ action: 'toggleBrowserFullscreen', active: true }, '*');
+                            return;
+                        }
+                    } catch (_) { }
+
+                    rollbackAutoMapFs();
+                    alert('进入整屏全屏失败，请按 Cmd+Shift+R / Ctrl+F5 强制刷新整个页面后重试');
+                });
+            }
+
+            // 截图按钮：截取当前屏幕并自动下载 PNG（同时尝试复制到剪贴板）
+            const screenshotDefaultSvg = `<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M9 2L7.17 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2h-3.17L15 2H9zm3 15c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.65 0-3 1.35-3 3s1.35 3 3 3 3-1.35 3-3-1.35-3-3-3z"/></svg><span>截图</span>`;
+            const screenshotDoneSvg = `<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg><span>已截图</span>`;
+            let isCapturingScreen = false;
+
+            const requestDisplayMedia = async (constraints) => {
+                // 同源 iframe 下优先通过顶层窗口调用，避免外层 iframe 未刷新缺少 display-capture 权限策略
+                let topMediaDevices = null;
+                try {
+                    if (window.top && window.top !== window && window.top.navigator && window.top.navigator.mediaDevices) {
+                        topMediaDevices = window.top.navigator.mediaDevices;
+                    }
+                } catch (_) { }
+
+                if (topMediaDevices && typeof topMediaDevices.getDisplayMedia === 'function') {
+                    return await topMediaDevices.getDisplayMedia(constraints);
+                }
+                if (navigator.mediaDevices && typeof navigator.mediaDevices.getDisplayMedia === 'function') {
+                    return await navigator.mediaDevices.getDisplayMedia(constraints);
+                }
+                throw new Error('UNSUPPORTED_DISPLAY_MEDIA');
+            };
+
+            if (screenshotBtn) {
+                screenshotBtn.addEventListener('click', async (e) => {
+                    e.stopPropagation();
+                    if (isCapturingScreen) return;
+
+                    isCapturingScreen = true;
+                    screenshotBtn.disabled = true;
+                    screenshotBtn.innerHTML = `<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M9 2L7.17 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2h-3.17L15 2H9zm3 15c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5z"/></svg><span>截图中...</span>`;
+
+                    let stream = null;
+                    const wasNativeFsBeforeCapture = !!getNativeFullscreenEl();
+                    if (wasNativeFsBeforeCapture && !isMapFullscreen) {
+                        applyFullscreenUiState(true);
+                        autoEnabledMapFsForBrowserFs = true;
+                    }
+                    try {
+                        stream = await requestDisplayMedia({
+                            video: { cursor: 'never' },
+                            audio: false,
+                            preferCurrentTab: true,
+                            selfBrowserSurface: 'include'
+                        });
+
+                        // 若共享弹窗导致窗口尺寸变化，先刷新地图避免边缘留白
+                        if (mapInstance) mapInstance.invalidateSize();
+
+                        const video = document.createElement('video');
+                        video.srcObject = stream;
+                        video.muted = true;
+                        video.playsInline = true;
+                        await video.play();
+
+                        // 等待选择弹窗淡出并确保视频帧就绪
+                        await new Promise(resolve => setTimeout(resolve, 260));
+                        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+
+                        const width = video.videoWidth || window.screen.width;
+                        const height = video.videoHeight || window.screen.height;
+                        const canvas = document.createElement('canvas');
+                        canvas.width = width;
+                        canvas.height = height;
+                        const ctx = canvas.getContext('2d');
+                        ctx.drawImage(video, 0, 0, width, height);
+
+                        // 立即停止录屏流
+                        stream.getTracks().forEach(track => track.stop());
+                        stream = null;
+                        video.srcObject = null;
+
+                        const now = new Date();
+                        const pad = (n) => String(n).padStart(2, '0');
+                        const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}_${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
+                        const safeDate = String(dateStr || '当日').replace(/[^\w\u4e00-\u9fa5-]/g, '');
+                        const fileName = `地图分布截图_${safeDate}_${stamp}.png`;
+
+                        const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+                        if (blob) {
+                            const url = URL.createObjectURL(blob);
+                            const a = document.createElement('a');
+                            a.href = url;
+                            a.download = fileName;
+                            document.body.appendChild(a);
+                            a.click();
+                            document.body.removeChild(a);
+                            setTimeout(() => URL.revokeObjectURL(url), 5000);
+
+                            // 尝试同步复制到系统剪贴板
+                            try {
+                                if (navigator.clipboard && window.ClipboardItem) {
+                                    await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+                                }
+                            } catch (_) { /* 忽略剪贴板权限限制 */ }
+                        } else {
+                            const dataUrl = canvas.toDataURL('image/png');
+                            const a = document.createElement('a');
+                            a.href = dataUrl;
+                            a.download = fileName;
+                            document.body.appendChild(a);
+                            a.click();
+                            document.body.removeChild(a);
+                        }
+
+                        screenshotBtn.classList.add('is-captured');
+                        screenshotBtn.innerHTML = screenshotDoneSvg;
+                        setTimeout(() => {
+                            if (screenshotBtn) {
+                                screenshotBtn.classList.remove('is-captured');
+                                screenshotBtn.innerHTML = screenshotDefaultSvg;
+                            }
+                        }, 2000);
+                    } catch (err) {
+                        if (stream) {
+                            stream.getTracks().forEach(track => track.stop());
+                        }
+                        const errMsg = (err && err.message) ? String(err.message) : '';
+                        const isPolicyOrSystemBlocked = /policy|system|denied by system/i.test(errMsg);
+                        const isUserCancelled = err && (
+                            err.name === 'AbortError' ||
+                            (err.name === 'NotAllowedError' && !isPolicyOrSystemBlocked)
+                        );
+                        if (err && err.message === 'UNSUPPORTED_DISPLAY_MEDIA') {
+                            alert('当前浏览器或非 HTTPS 环境不支持屏幕截图功能，请使用 Chrome/Edge 并通过 HTTPS 或 localhost 访问');
+                        } else if (!isUserCancelled) {
+                            console.error('屏幕截图失败:', err);
+                            alert('屏幕截图失败：' + (errMsg || '请按 Cmd+Shift+R / Ctrl+F5 强制刷新页面后重试'));
+                        }
+                        screenshotBtn.innerHTML = screenshotDefaultSvg;
+                    } finally {
+                        isCapturingScreen = false;
+                        screenshotBtn.disabled = false;
+                    }
+                });
+            }
+
             if (toggleSidePanelBtn && sidePanelEl) {
                 toggleSidePanelBtn.addEventListener('click', (e) => {
                     e.stopPropagation();
@@ -802,15 +1102,27 @@
             }
 
             const closeModal = () => {
+                if (getNativeFullscreenEl()) {
+                    exitNativeFullscreen();
+                }
                 if (isMapFullscreen) {
                     notifyParentFullscreen(false);
                 }
                 document.removeEventListener('keydown', handleKey);
+                document.removeEventListener('fullscreenchange', syncBrowserFullscreenBtn);
+                document.removeEventListener('webkitfullscreenchange', syncBrowserFullscreenBtn);
+                if (topDoc) {
+                    topDoc.removeEventListener('fullscreenchange', syncBrowserFullscreenBtn);
+                    topDoc.removeEventListener('webkitfullscreenchange', syncBrowserFullscreenBtn);
+                }
                 if (modalEl) modalEl.remove();
             };
 
             const handleKey = (e) => {
                 if (e.key === 'Escape') {
+                    if (getNativeFullscreenEl()) {
+                        return;
+                    }
                     if (isMapFullscreen) {
                         applyFullscreenUiState(false);
                     } else {
@@ -836,6 +1148,24 @@
 
             const markersMap = new Map();
             let currentSubMarkers = [];
+            let expandedSchoolId = null;
+
+            const clearSubMarkers = () => {
+                if (mapInstance) {
+                    currentSubMarkers.forEach(sm => mapInstance.removeLayer(sm));
+                }
+                currentSubMarkers = [];
+                expandedSchoolId = null;
+            };
+
+            const updateScatterBtnState = (btn, school) => {
+                if (!btn || !school) return;
+                const isExpanded = expandedSchoolId === school.schoolId;
+                btn.classList.toggle('is-expanded', isExpanded);
+                btn.textContent = isExpanded
+                    ? `📍 合并校内学生打卡分布 (${school.points.length}人)`
+                    : `🔍 展开校内学生打卡分布 (${school.points.length}人)`;
+            };
 
             // 渲染左侧学校列表
             const renderSchoolList = (filterText = '') => {
@@ -974,10 +1304,20 @@
                         setTimeout(() => {
                             const btn = document.getElementById(`toggleScatterBtn_${school.schoolId}`);
                             if (btn) {
+                                updateScatterBtnState(btn, school);
                                 btn.onclick = () => {
-                                    // 清除已有散点
-                                    currentSubMarkers.forEach(sm => mapInstance.removeLayer(sm));
-                                    currentSubMarkers = [];
+                                    // 若当前学校已展开，再次点击则清除散点并合并回学校聚合点
+                                    if (expandedSchoolId === school.schoolId) {
+                                        clearSubMarkers();
+                                        updateScatterBtnState(btn, school);
+                                        if (mapInstance.getZoom() > 15) {
+                                            mapInstance.setView([school.center.lat, school.center.lng], 15);
+                                        }
+                                        return;
+                                    }
+
+                                    // 清除已有散点并展开当前学校学生打卡分布
+                                    clearSubMarkers();
 
                                     school.points.forEach((p, pIdx) => {
                                         const subHtml = `
@@ -1004,6 +1344,8 @@
                                         currentSubMarkers.push(subM);
                                     });
 
+                                    expandedSchoolId = school.schoolId;
+                                    updateScatterBtnState(btn, school);
                                     mapInstance.setView([school.center.lat, school.center.lng], 16);
                                 };
                             }
