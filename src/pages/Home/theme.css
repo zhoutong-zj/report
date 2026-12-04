@@ -1138,6 +1138,32 @@ tr.active-account:hover td {
     letter-spacing: 0.2px;
 }
 
+/* ==========================================================================
+   Global Unified Card Type Badge (卡类型徽章 - 全局学生列表统一样式)
+   ========================================================================== */
+.student-card-badge {
+    color: #6d28d9;
+    background-color: #f3e8ff;
+    border: 1px solid #ddd6fe;
+    font-size: 11.5px;
+    font-weight: 500;
+    padding: 2px 7px;
+    border-radius: 4px;
+    display: inline-block;
+    max-width: 110px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    vertical-align: middle;
+}
+
+[data-theme="dark"] .student-card-badge {
+    background-color: rgba(168, 85, 247, 0.15) !important;
+    color: #c084fc !important;
+    border-color: rgba(168, 85, 247, 0.3) !important;
+}
+
+
 
 
 

@@ -1613,7 +1613,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 const matchQuery = !query ||
                     u.username.toLowerCase().includes(query) ||
                     (u.studentName && u.studentName.toLowerCase().includes(query)) ||
-                    (u.schoolName && u.schoolName.toLowerCase().includes(query));
+                    (u.schoolName && u.schoolName.toLowerCase().includes(query)) ||
+                    (u.serviceName && u.serviceName.toLowerCase().includes(query));
 
                 const matchSlot = isSlotMatched(u.hour, u.timeSlot, selectedTimeSlot);
                 return matchQuery && matchSlot;
@@ -1661,6 +1662,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     (s.studentName && s.studentName.toLowerCase().includes(query)) ||
                     (s.schoolName && s.schoolName.toLowerCase().includes(query)) ||
                     (s.teacherName && s.teacherName.toLowerCase().includes(query)) ||
+                    (s.serviceName && s.serviceName.toLowerCase().includes(query)) ||
                     (s.userNo && s.userNo.toLowerCase().includes(query));
 
                 let matchGame = true;
@@ -1735,6 +1737,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     (it.studentName && it.studentName.toLowerCase().includes(query)) ||
                     (it.schoolName && it.schoolName.toLowerCase().includes(query)) ||
                     (it.teacherName && it.teacherName.toLowerCase().includes(query)) ||
+                    (it.serviceName && it.serviceName.toLowerCase().includes(query)) ||
                     (it.pageTitle && it.pageTitle.toLowerCase().includes(query));
 
                 let matchGame = true;
@@ -1790,7 +1793,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!summaryTableBody) return;
 
         if (list.length === 0) {
-            summaryTableBody.innerHTML = `<tr><td colspan="12" class="loading-cell">暂无符合条件的学生行为数据</td></tr>`;
+            summaryTableBody.innerHTML = `<tr><td colspan="13" class="loading-cell">暂无符合条件的学生行为数据</td></tr>`;
             return;
         }
 
@@ -1828,11 +1831,13 @@ document.addEventListener('DOMContentLoaded', () => {
             const gradeHtml = gradeName !== '-' ? `<span class="grade-tag">${escapeHtml(gradeName)}</span>` : '';
             const userNoHtml = s.userNo && s.userNo !== '-' ? `<span class="user-no-tag">No.${escapeHtml(s.userNo)}</span>` : '';
 
-            // 资产与会员
+            // 卡类型与资产
+            const cardTypeHtml = (s.serviceName && s.serviceName !== '-')
+                ? `<span class="student-card-badge" title="${escapeHtml(s.serviceName)}">${escapeHtml(s.serviceName)}</span>`
+                : '<span style="color:#9ca3af;">-</span>';
             let assetHtml = [];
             if (s.coin !== null && s.coin !== undefined) assetHtml.push(`<span class="asset-chip coin">🪙 ${s.coin}</span>`);
             if (s.diamondNum !== null && s.diamondNum !== undefined) assetHtml.push(`<span class="asset-chip diamond">💎 ${s.diamondNum}</span>`);
-            if (s.serviceName && s.serviceName !== '-') assetHtml.push(`<span class="asset-chip card-type">💳 ${escapeHtml(s.serviceName)}</span>`);
             const assetContent = assetHtml.length > 0 ? assetHtml.join(' ') : '<span style="color:#9ca3af;">-</span>';
 
             const durationText = s.totalDurationSec > 0 ? `<div style="font-size:11px; color:#10b981; margin-top:2px; white-space:nowrap;">⏱️ ${formatDuration(s.totalDurationSec)}</div>` : '';
@@ -1856,6 +1861,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     <td class="school-name-val">${s.schoolName !== '-' ? escapeHtml(s.schoolName) : '<span style="color:#9ca3af;">-</span>'}</td>
                     <td class="teacher-name-val">${s.teacherName !== '-' ? escapeHtml(s.teacherName) : '<span style="color:#9ca3af;">-</span>'}</td>
                     <td class="grade-cell">${gradeHtml} ${userNoHtml}</td>
+                    <td class="card-type-val" style="text-align: center;">${cardTypeHtml}</td>
                     <td class="assets-cell">${assetContent}</td>
                     <td style="text-align: center;">
                         <span class="count-badge">${slotSpecific ? `${slotSpecific.count} / ${s.totalCount}` : s.totalCount} 次</span>
@@ -1931,7 +1937,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!logsTableBody) return;
 
         if (list.length === 0) {
-            logsTableBody.innerHTML = `<tr><td colspan="11" class="loading-cell">暂无符合条件的行为流水记录</td></tr>`;
+            logsTableBody.innerHTML = `<tr><td colspan="12" class="loading-cell">暂无符合条件的行为流水记录</td></tr>`;
             return;
         }
 
@@ -1950,6 +1956,10 @@ document.addEventListener('DOMContentLoaded', () => {
                 : (it.durationText && it.durationText !== '-' ? `<span class="duration-badge">${it.durationText}</span>` : '<span style="color:#9ca3af;">-</span>');
 
             const subNote = it.gameCfg.isSub ? `<span style="font-size:11px; color:#6b7280; margin-left:4px;">(子页面)</span>` : '';
+            const cardName = (it.serviceName && it.serviceName !== '-') ? it.serviceName : (userToInfoCache[it.username]?.serviceName || '-');
+            const cardTypeHtml = (cardName && cardName !== '-')
+                ? `<span class="student-card-badge" title="${escapeHtml(cardName)}">${escapeHtml(cardName)}</span>`
+                : '<span style="color:#9ca3af;">-</span>';
             const locInfo = it.locationInfo || userToInfoCache[it.username]?.locationInfo;
             const hasLocation = locInfo && typeof locInfo.latitude !== 'undefined' && typeof locInfo.longitude !== 'undefined' && locInfo.latitude !== null && locInfo.longitude !== null && locInfo.latitude !== '' && locInfo.longitude !== '';
 
@@ -1960,6 +1970,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     <td><strong class="mono-font">${it.username}</strong></td>
                     <td class="student-name-val">${it.studentName !== '-' ? escapeHtml(it.studentName) : '<span style="color:#9ca3af;">-</span>'}</td>
                     <td class="school-name-val">${it.schoolName !== '-' ? escapeHtml(it.schoolName) : '<span style="color:#9ca3af;">-</span>'}</td>
+                    <td class="card-type-val" style="text-align: center;">${cardTypeHtml}</td>
                     <td><span class="system-label">${it.gameCfg.systemName}</span></td>
                     <td>
                         <span class="game-tag ${it.gameCfg.tagClass}">
@@ -2110,7 +2121,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!dauTimeSlotTableBody) return;
 
         if (list.length === 0) {
-            dauTimeSlotTableBody.innerHTML = `<tr><td colspan="11" class="loading-cell">所选时段暂无活跃用户记录</td></tr>`;
+            dauTimeSlotTableBody.innerHTML = `<tr><td colspan="12" class="loading-cell">所选时段暂无活跃用户记录</td></tr>`;
             return;
         }
 
@@ -2132,6 +2143,11 @@ document.addEventListener('DOMContentLoaded', () => {
                 ? `${devicePart} · ${verBadge}`
                 : (verBadge || devicePart || '-');
 
+            const cardName = (item.serviceName && item.serviceName !== '-') ? item.serviceName : (userToInfoCache[item.username]?.serviceName || '-');
+            const cardTypeHtml = (cardName && cardName !== '-')
+                ? `<span class="student-card-badge" title="${escapeHtml(cardName)}">${escapeHtml(cardName)}</span>`
+                : '<span style="color:#9ca3af;">-</span>';
+
             const locInfo = item.locationInfo || userToInfoCache[item.username]?.locationInfo;
             const hasLocation = locInfo && typeof locInfo.latitude !== 'undefined' && typeof locInfo.longitude !== 'undefined' && locInfo.latitude !== null && locInfo.longitude !== null && locInfo.latitude !== '' && locInfo.longitude !== '';
 
@@ -2141,6 +2157,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     <td><strong class="mono-font">${item.username}</strong></td>
                     <td class="student-name-val">${item.studentName !== '-' ? escapeHtml(item.studentName) : '<span style="color:#9ca3af;">-</span>'}</td>
                     <td class="school-name-val">${item.schoolName !== '-' ? escapeHtml(item.schoolName) : '<span style="color:#9ca3af;">-</span>'}</td>
+                    <td class="card-type-val" style="text-align: center;">${cardTypeHtml}</td>
                     <td>
                         <div class="slot-badge-group">
                             <span class="slot-badge ${item.timeSlot ? item.timeSlot.cssClass : 'slot-afternoon'}">
@@ -2358,12 +2375,17 @@ document.addEventListener('DOMContentLoaded', () => {
             if (u.username === username) {
                 if (info.studentName && info.studentName !== '-') u.studentName = info.studentName;
                 if (info.schoolName && info.schoolName !== '-') u.schoolName = info.schoolName;
+                if (info.serviceName && info.serviceName !== '-') u.serviceName = info.serviceName;
                 if (info.deviceName && info.deviceName !== '-') u.deviceName = info.deviceName;
                 if (info.deviceId && info.deviceId !== '-') u.deviceId = info.deviceId;
                 if (info.platformVersion && info.platformVersion !== '-') u.platformVersion = info.platformVersion;
                 if (info.locationInfo && !u.locationInfo) u.locationInfo = info.locationInfo;
             }
         });
+
+        const cardTypeBadgeHtml = (info.serviceName && info.serviceName !== '-')
+            ? `<span class="student-card-badge" title="${escapeHtml(info.serviceName)}">${escapeHtml(info.serviceName)}</span>`
+            : null;
 
         // Live update DOM cells in Summary Table
         const summaryRows = summaryTableBody.querySelectorAll(`tr[data-username="${username}"]`);
@@ -2372,11 +2394,13 @@ document.addEventListener('DOMContentLoaded', () => {
             const schoolCell = row.querySelector('.school-name-val');
             const teacherCell = row.querySelector('.teacher-name-val');
             const gradeCell = row.querySelector('.grade-cell');
+            const cardTypeCell = row.querySelector('.card-type-val');
             const assetsCell = row.querySelector('.assets-cell');
 
             if (nameCell && info.studentName && info.studentName !== '-') nameCell.textContent = info.studentName;
             if (schoolCell && info.schoolName && info.schoolName !== '-') schoolCell.textContent = info.schoolName;
             if (teacherCell && info.teacherName && info.teacherName !== '-') teacherCell.textContent = info.teacherName;
+            if (cardTypeCell && cardTypeBadgeHtml) cardTypeCell.innerHTML = cardTypeBadgeHtml;
 
             if (gradeCell) {
                 const gradeName = formatGradeName(info.grade);
@@ -2389,7 +2413,6 @@ document.addEventListener('DOMContentLoaded', () => {
                 let assetHtml = [];
                 if (info.coin !== null && info.coin !== undefined) assetHtml.push(`<span class="asset-chip coin">🪙 ${info.coin}</span>`);
                 if (info.diamondNum !== null && info.diamondNum !== undefined) assetHtml.push(`<span class="asset-chip diamond">💎 ${info.diamondNum}</span>`);
-                if (info.serviceName && info.serviceName !== '-') assetHtml.push(`<span class="asset-chip card-type">💳 ${escapeHtml(info.serviceName)}</span>`);
                 assetsCell.innerHTML = assetHtml.length > 0 ? assetHtml.join(' ') : '<span style="color:#9ca3af;">-</span>';
             }
         });
@@ -2401,9 +2424,11 @@ document.addEventListener('DOMContentLoaded', () => {
             if (k && k.includes(`/${username}/`)) {
                 const nameCell = row.querySelector('.student-name-val');
                 const schoolCell = row.querySelector('.school-name-val');
+                const cardTypeCell = row.querySelector('.card-type-val');
                 const deviceCell = row.querySelector('.device-val');
                 if (nameCell && info.studentName && info.studentName !== '-') nameCell.textContent = info.studentName;
                 if (schoolCell && info.schoolName && info.schoolName !== '-') schoolCell.textContent = info.schoolName;
+                if (cardTypeCell && cardTypeBadgeHtml) cardTypeCell.innerHTML = cardTypeBadgeHtml;
                 if (deviceCell && info.deviceName && info.deviceName !== '-') deviceCell.textContent = info.deviceName;
             }
         });
@@ -2414,8 +2439,10 @@ document.addEventListener('DOMContentLoaded', () => {
             dauRows.forEach(row => {
                 const nameCell = row.querySelector('.student-name-val');
                 const schoolCell = row.querySelector('.school-name-val');
+                const cardTypeCell = row.querySelector('.card-type-val');
                 if (nameCell && info.studentName && info.studentName !== '-') nameCell.textContent = info.studentName;
                 if (schoolCell && info.schoolName && info.schoolName !== '-') schoolCell.textContent = info.schoolName;
+                if (cardTypeCell && cardTypeBadgeHtml) cardTypeCell.innerHTML = cardTypeBadgeHtml;
             });
         }
     }
@@ -2500,6 +2527,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     username: fallbackUsername,
                     studentName: userToInfoCache[fallbackUsername]?.studentName || '-',
                     schoolName: userToInfoCache[fallbackUsername]?.schoolName || '-',
+                    serviceName: userToInfoCache[fallbackUsername]?.serviceName || '-',
                     deviceName: '-',
                     deviceId: '-',
                     platformVersion: '-',
@@ -2558,6 +2586,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
                         const name = fileData.nickName || studentInfo.nickName || fileData.userName || studentInfo.userName || '';
                         const school = studentInfo.shopName || fileData.shopName || studentInfo.schoolName || fileData.schoolName || '';
+                        const serviceName = studentInfo.serviceName || fileData.serviceName || '';
                         const deviceInfo = fileData.deviceInfo || {};
                         const device = deviceInfo.deviceName || fileData.deviceName || studentInfo.deviceName || '-';
                         const deviceId = deviceInfo.deviceId || fileData.deviceId || studentInfo.deviceId || '-';
@@ -2574,15 +2603,18 @@ document.addEventListener('DOMContentLoaded', () => {
                             item.locationInfo = locObj;
                         }
 
+                        if (serviceName) item.serviceName = serviceName;
                         item.deviceName = device;
                         item.deviceId = deviceId;
                         item.platformVersion = platform;
 
-                        if (name || school || locObj) {
+                        if (name || school || serviceName || locObj) {
                             userToInfoCache[item.username] = {
+                                ...userToInfoCache[item.username],
                                 studentName: name || userToInfoCache[item.username]?.studentName || '-',
                                 schoolName: school || userToInfoCache[item.username]?.schoolName || '-',
                                 teacherName: userToInfoCache[item.username]?.teacherName || '-',
+                                serviceName: serviceName || userToInfoCache[item.username]?.serviceName || '-',
                                 locationInfo: locObj || userToInfoCache[item.username]?.locationInfo
                             };
                             updateUserCells(item.username, userToInfoCache[item.username]);
@@ -3321,6 +3353,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 '学生账号': u.username,
                 '学生姓名': u.studentName,
                 '所属学校': u.schoolName,
+                '卡类型': u.serviceName || userToInfoCache[u.username]?.serviceName || '-',
                 '最后使用时段': `${u.timeSlot ? u.timeSlot.name : ''} (${u.timeSlot ? u.timeSlot.range : ''})`,
                 '最后使用时间': u.lastTimeStr,
                 '今日游戏参与': u.gameSummary ? `已玩游戏 (${u.gameSummary.totalCount}次)` : '未玩游戏 (仅日活)',
@@ -3370,6 +3403,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 '学生账号': it.username,
                 '学生姓名': it.studentName,
                 '所属学校': it.schoolName,
+                '卡类型': it.serviceName || userToInfoCache[it.username]?.serviceName || '-',
                 '归属系统': it.gameCfg.systemName,
                 '具体页面': it.gameCfg.name,
                 '动作': it.action || 'page_view',
@@ -3535,11 +3569,11 @@ document.addEventListener('DOMContentLoaded', () => {
         // 生成 Mock DAU
         const allMockDauUsers = [
             ...mockUsers,
-            { username: '13199001122', name: '郑宇航', school: '南开实验学校本部', teacher: '刘老师' },
-            { username: '13022334455', name: '谢依晨', school: '朝阳外国语小学分校', teacher: '张老师' },
-            { username: '13911335577', name: '潘梓航', school: '光明实验外国语小学', teacher: '王老师' },
-            { username: '13822446688', name: '蔡欣怡', school: '汇文第一寄宿学校', teacher: '李老师' },
-            { username: '13733557799', name: '金博睿', school: '育才实验示范学校', teacher: '赵老师' }
+            { username: '13199001122', name: '郑宇航', school: '南开实验学校本部', teacher: '刘老师', serviceName: '会员年卡' },
+            { username: '13022334455', name: '谢依晨', school: '朝阳外国语小学分校', teacher: '张老师', serviceName: '会员半年卡' },
+            { username: '13911335577', name: '潘梓航', school: '光明实验外国语小学', teacher: '王老师', serviceName: '月卡会员' },
+            { username: '13822446688', name: '蔡欣怡', school: '汇文第一寄宿学校', teacher: '李老师', serviceName: '尊享年卡' },
+            { username: '13733557799', name: '金博睿', school: '育才实验示范学校', teacher: '赵老师', serviceName: '普通学员' }
         ];
 
         allMockDauUsers.forEach(u => {
@@ -3549,6 +3583,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     studentName: u.name,
                     schoolName: u.school,
                     teacherName: u.teacher,
+                    serviceName: u.serviceName || '-',
                     locationInfo: loc ? { ...loc, updateTime: `${dateStr} 12:00:00` } : null
                 };
             }
@@ -3590,6 +3625,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 username: u.username,
                 studentName: u.name,
                 schoolName: u.school,
+                serviceName: u.serviceName || userToInfoCache[u.username]?.serviceName || '-',
                 deviceName: devInfo.dev,
                 platformVersion: devInfo.ver,
                 locationInfo: userLoc,
@@ -3612,13 +3648,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function renderLoadingState() {
         if (summaryTableBody) {
-            summaryTableBody.innerHTML = `<tr><td colspan="12" class="loading-cell">⏳ 正在从 OSS 检索页面行为日志并汇总分析...</td></tr>`;
+            summaryTableBody.innerHTML = `<tr><td colspan="13" class="loading-cell">⏳ 正在从 OSS 检索页面行为日志并汇总分析...</td></tr>`;
         }
         if (logsTableBody) {
-            logsTableBody.innerHTML = `<tr><td colspan="11" class="loading-cell">⏳ 正在从 OSS 检索行为流水记录...</td></tr>`;
+            logsTableBody.innerHTML = `<tr><td colspan="12" class="loading-cell">⏳ 正在从 OSS 检索行为流水记录...</td></tr>`;
         }
         if (dauTimeSlotTableBody) {
-            dauTimeSlotTableBody.innerHTML = `<tr><td colspan="11" class="loading-cell">⏳ 正在从 OSS 检索日活数据并生成时间段报表...</td></tr>`;
+            dauTimeSlotTableBody.innerHTML = `<tr><td colspan="12" class="loading-cell">⏳ 正在从 OSS 检索日活数据并生成时间段报表...</td></tr>`;
         }
     }
 
@@ -3636,13 +3672,13 @@ document.addEventListener('DOMContentLoaded', () => {
         if (eBaoCountEl) eBaoCountEl.textContent = '0';
 
         if (summaryTableBody) {
-            summaryTableBody.innerHTML = `<tr><td colspan="12" class="loading-cell">所选日期暂无任何学生行为记录</td></tr>`;
+            summaryTableBody.innerHTML = `<tr><td colspan="13" class="loading-cell">所选日期暂无任何学生行为记录</td></tr>`;
         }
         if (logsTableBody) {
-            logsTableBody.innerHTML = `<tr><td colspan="11" class="loading-cell">所选日期暂无任何学生行为记录</td></tr>`;
+            logsTableBody.innerHTML = `<tr><td colspan="12" class="loading-cell">所选日期暂无任何学生行为记录</td></tr>`;
         }
         if (dauTimeSlotTableBody) {
-            dauTimeSlotTableBody.innerHTML = `<tr><td colspan="11" class="loading-cell">所选日期暂无日活活跃记录</td></tr>`;
+            dauTimeSlotTableBody.innerHTML = `<tr><td colspan="12" class="loading-cell">所选日期暂无日活活跃记录</td></tr>`;
         }
 
         renderCharts();

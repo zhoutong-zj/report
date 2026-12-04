@@ -345,6 +345,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     studentName: '-',
                     schoolName: '-',
                     teacherName: '-',
+                    serviceName: '-',
                     version: '-',
                     deviceName: '-',
                     deviceId: '-',
@@ -393,6 +394,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     if (cached.studentName && item.studentName === '-') item.studentName = cached.studentName;
                     if (cached.schoolName && item.schoolName === '-') item.schoolName = cached.schoolName;
                     if (cached.teacherName && item.teacherName === '-') item.teacherName = cached.teacherName;
+                    if (cached.serviceName && (!item.serviceName || item.serviceName === '-')) item.serviceName = cached.serviceName;
                     if (cached.version && item.version === '-') item.version = cached.version;
                     if (cached.deviceName && (!item.deviceName || item.deviceName === '-')) item.deviceName = cached.deviceName;
                     if (cached.deviceId && (!item.deviceId || item.deviceId === '-')) item.deviceId = cached.deviceId;
@@ -414,6 +416,7 @@ document.addEventListener('DOMContentLoaded', () => {
                         const name = data.nickName || studentInfo.nickName || data.userName || studentInfo.userName || '';
                         const school = studentInfo.shopName || data.shopName || studentInfo.schoolName || data.schoolName || '';
                         const teacher = studentInfo.teacherName || data.teacherName || '';
+                        const serviceName = studentInfo.serviceName || data.serviceName || '';
                         const deviceInfo = data.deviceInfo || {};
                         const version = deviceInfo.versionName || data.versionName || studentInfo.versionName || data.appVersion || data.version || data.clientVersion || studentInfo.appVersion || studentInfo.version || (data.meta && data.meta.client ? data.meta.client.replace(/.*Client\//, 'v') : '') || '';
                         const deviceName = deviceInfo.deviceName || data.deviceName || studentInfo.deviceName || data.phoneModel || studentInfo.phoneModel || (data.meta && data.meta.phoneModel) || '';
@@ -431,15 +434,17 @@ document.addEventListener('DOMContentLoaded', () => {
                         if (name) item.studentName = name;
                         if (school) item.schoolName = school;
                         if (teacher) item.teacherName = teacher;
+                        if (serviceName) item.serviceName = serviceName;
                         if (version) item.version = version;
                         if (deviceName) item.deviceName = deviceName;
                         if (deviceId) item.deviceId = deviceId;
 
-                        if (name || school || teacher || version || deviceName || deviceId || item.locationInfo) {
+                        if (name || school || teacher || serviceName || version || deviceName || deviceId || item.locationInfo) {
                             userToInfoCache[item.username] = {
                                 studentName: item.studentName,
                                 schoolName: item.schoolName,
                                 teacherName: item.teacherName,
+                                serviceName: item.serviceName,
                                 version: item.version,
                                 deviceName: item.deviceName,
                                 deviceId: item.deviceId,
@@ -485,6 +490,10 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (teacherCell && item.teacherName && item.teacherName !== '-') {
                     teacherCell.textContent = item.teacherName;
                     teacherCell.title = item.teacherName;
+                }
+                const cardTypeCell = row.querySelector('.card-type-cell');
+                if (cardTypeCell && item.serviceName && item.serviceName !== '-') {
+                    cardTypeCell.innerHTML = `<span class="student-card-badge" title="${escapeHtml(item.serviceName)}">${escapeHtml(item.serviceName)}</span>`;
                 }
                 const versionCell = row.querySelector('.version-cell');
                 if (versionCell) {
@@ -847,6 +856,9 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (!item.teacherName || item.teacherName === '-') {
                     item.teacherName = studentInfo.teacherName || data.teacherName || '-';
                 }
+                if (!item.serviceName || item.serviceName === '-') {
+                    item.serviceName = studentInfo.serviceName || data.serviceName || '-';
+                }
                 const deviceInfo = data.deviceInfo || {};
                 if (!item.version || item.version === '-') {
                     item.version = deviceInfo.versionName || data.versionName || studentInfo.versionName || data.appVersion || data.version || data.clientVersion || studentInfo.appVersion || studentInfo.version || '-';
@@ -1083,16 +1095,17 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
             }
 
-            // Search filter (Match username, studentName, school, teacher, version, or deviceName)
+            // Search filter (Match username, studentName, school, teacher, serviceName, version, or deviceName)
             if (query) {
                 const usernameMatch = item.username && item.username.toLowerCase().includes(query);
                 const nameMatch = item.studentName && item.studentName.toLowerCase().includes(query);
                 const schoolMatch = item.schoolName && item.schoolName.toLowerCase().includes(query);
                 const teacherMatch = item.teacherName && item.teacherName.toLowerCase().includes(query);
+                const cardMatch = item.serviceName && item.serviceName.toLowerCase().includes(query);
                 const versionMatch = item.version && item.version.toLowerCase().includes(query);
                 const deviceMatch = item.deviceName && item.deviceName.toLowerCase().includes(query);
                 const deviceIdMatch = item.deviceId && item.deviceId.toLowerCase().includes(query);
-                return usernameMatch || nameMatch || schoolMatch || teacherMatch || versionMatch || deviceMatch || deviceIdMatch;
+                return usernameMatch || nameMatch || schoolMatch || teacherMatch || cardMatch || versionMatch || deviceMatch || deviceIdMatch;
             }
 
             return true;
@@ -1106,7 +1119,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (filteredList.length === 0) {
             exceptionTableBody.innerHTML = `
                 <tr>
-                    <td colspan="11" style="text-align: center; padding: 40px; color: #909399;">
+                    <td colspan="12" style="text-align: center; padding: 40px; color: #909399;">
                         暂无符合条件的异常日志
                     </td>
                 </tr>
@@ -1132,6 +1145,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
             const schoolName = item.schoolName && item.schoolName !== '-' ? item.schoolName : '-';
             const teacherName = item.teacherName && item.teacherName !== '-' ? item.teacherName : '-';
+            const serviceName = item.serviceName && item.serviceName !== '-' ? item.serviceName : '-';
+            const cardTypeHtml = serviceName !== '-'
+                ? `<span class="student-card-badge" title="${escapeHtml(serviceName)}">${escapeHtml(serviceName)}</span>`
+                : '<span style="color: #909399;">-</span>';
             const deviceName = item.deviceName && item.deviceName !== '-' ? item.deviceName : '-';
             const deviceId = item.deviceId && item.deviceId !== '-' ? item.deviceId : '';
             const versionStr = item.version || '-';
@@ -1151,6 +1168,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     <td class="student-name-cell" title="${escapeHtml(item.studentName || '-')}" style="font-weight: 600; color: #303133;">${escapeHtml(item.studentName || '-')}</td>
                     <td class="school-name-cell" title="${escapeHtml(schoolName)}">${escapeHtml(schoolName)}</td>
                     <td class="teacher-name-cell" title="${escapeHtml(teacherName)}">${escapeHtml(teacherName)}</td>
+                    <td class="card-type-cell" style="text-align: center;">${cardTypeHtml}</td>
                     <td class="version-cell" style="text-align: center;">${versionHtml}</td>
                     <td class="device-name-cell" style="text-align: center;" title="${escapeHtml(deviceName + (deviceId ? '\n设备ID: ' + deviceId : ''))}">${escapeHtml(deviceName)}</td>
                     <td style="text-align: center;">
@@ -1481,7 +1499,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         exceptionTableBody.innerHTML = `
             <tr>
-                <td colspan="10" style="text-align: center; padding: 40px; color: #409eff;">
+                <td colspan="12" style="text-align: center; padding: 40px; color: #409eff;">
                     ⏳ 正在从 OSS 获取异常日志详细数据...
                 </td>
             </tr>
@@ -1640,13 +1658,13 @@ document.addEventListener('DOMContentLoaded', () => {
         // Mock list of logs
         const mockUsers = ['user_102938', 'user_882019', 'user_330192', 'user_550182', 'student_demo', 'teacher_admin', 'test_account'];
         const mockUserInfo = {
-            'user_102938': { name: '张明宇', school: '光明实验外国语小学', teacher: '王老师', version: '2.5.4', deviceName: 'iPad Air (5th generation)', location: { latitude: 39.908722, longitude: 116.397499 } },
-            'user_882019': { name: '王泽轩', school: '博雅外国语实验学校', teacher: '李老师', version: '2.5.4', deviceName: 'HUAWEI MatePad 11', location: { latitude: 31.230416, longitude: 121.473701 } },
-            'user_330192': { name: '李俊熙', school: '育英双语国际学校', teacher: '张老师', version: '2.5.3', deviceName: 'Xiaomi Pad 6', location: { latitude: 23.129110, longitude: 113.264385 } },
-            'user_550182': { name: '赵梓琪', school: '光明实验外国语小学', teacher: '孙老师', version: '2.5.4', deviceName: 'iPhone 14 Pro', location: { latitude: 39.912345, longitude: 116.401234 } },
-            'student_demo': { name: '陈小东', school: '南开实验学校本部', teacher: '赵老师', version: '2.5.2', deviceName: 'Honor Pad V8 Pro', location: { latitude: 39.102213, longitude: 117.165432 } },
-            'teacher_admin': { name: '教师管理员', school: '博雅外国语实验学校', teacher: '刘老师', version: '2.5.4', deviceName: 'iPhone 13 Pro Max', location: { latitude: 31.235678, longitude: 121.478901 } },
-            'test_account': { name: '测试学生', school: '育才实验示范学校', teacher: '周老师', version: '2.5.4', deviceName: 'vivo Pad2', location: { latitude: 30.572816, longitude: 104.066801 } }
+            'user_102938': { name: '张明宇', school: '光明实验外国语小学', teacher: '王老师', serviceName: '会员年卡', version: '2.5.4', deviceName: 'iPad Air (5th generation)', location: { latitude: 39.908722, longitude: 116.397499 } },
+            'user_882019': { name: '王泽轩', school: '博雅外国语实验学校', teacher: '李老师', serviceName: '会员半年卡', version: '2.5.4', deviceName: 'HUAWEI MatePad 11', location: { latitude: 31.230416, longitude: 121.473701 } },
+            'user_330192': { name: '李俊熙', school: '育英双语国际学校', teacher: '张老师', serviceName: '月卡会员', version: '2.5.3', deviceName: 'Xiaomi Pad 6', location: { latitude: 23.129110, longitude: 113.264385 } },
+            'user_550182': { name: '赵梓琪', school: '光明实验外国语小学', teacher: '孙老师', serviceName: '尊享年卡', version: '2.5.4', deviceName: 'iPhone 14 Pro', location: { latitude: 39.912345, longitude: 116.401234 } },
+            'student_demo': { name: '陈小东', school: '南开实验学校本部', teacher: '赵老师', serviceName: '普通学员', version: '2.5.2', deviceName: 'Honor Pad V8 Pro', location: { latitude: 39.102213, longitude: 117.165432 } },
+            'teacher_admin': { name: '教师管理员', school: '博雅外国语实验学校', teacher: '刘老师', serviceName: '会员年卡', version: '2.5.4', deviceName: 'iPhone 13 Pro Max', location: { latitude: 31.235678, longitude: 121.478901 } },
+            'test_account': { name: '测试学生', school: '育才实验示范学校', teacher: '周老师', serviceName: '会员半年卡', version: '2.5.4', deviceName: 'vivo Pad2', location: { latitude: 30.572816, longitude: 104.066801 } }
         };
         const mockFolders = ['evaluation_error', 'data_error', 'platform_error', 'audio_video_error', 'audio_video_test', 'network_error', 'other_error'];
         const mockLogs = [];
@@ -1705,6 +1723,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     studentName: uInfo.name,
                     schoolName: uInfo.school,
                     teacherName: uInfo.teacher,
+                    serviceName: uInfo.serviceName || '-',
                     version: uInfo.version,
                     deviceName: uInfo.deviceName || '-',
                     locationInfo: uInfo.location ? { ...uInfo.location, updateTime: `${dateStr} ${hh}:${mm}:${ss}` } : null,

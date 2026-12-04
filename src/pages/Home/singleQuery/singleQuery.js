@@ -1095,7 +1095,7 @@ class UserListApp {
      */
     renderLoading() {
         const tbody = document.getElementById('userList');
-        tbody.innerHTML = '<tr><td colspan="10" class="table-feedback-cell loading" style="text-align: center; padding: 28px;">加载中...</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="12" class="table-feedback-cell loading" style="text-align: center; padding: 28px;">加载中...</td></tr>';
     }
 
     /**
@@ -1104,7 +1104,7 @@ class UserListApp {
      */
     renderError(message) {
         const tbody = document.getElementById('userList');
-        tbody.innerHTML = `<tr><td colspan="10" class="table-feedback-cell error" style="text-align: center; padding: 28px;">加载失败: ${message}</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="12" class="table-feedback-cell error" style="text-align: center; padding: 28px;">加载失败: ${message}</td></tr>`;
     }
 
     /**
@@ -1290,7 +1290,7 @@ class UserListApp {
 
         // 无数据时的缺省页渲染
         if (!data || data.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="11" class="table-feedback-cell empty" style="text-align: center; padding: 28px;">暂无数据</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="12" class="table-feedback-cell empty" style="text-align: center; padding: 28px;">暂无数据</td></tr>';
             return;
         }
 
@@ -1415,6 +1415,11 @@ class UserListApp {
                 ? `<span class="grade-badge">${escapeHtml(gradeDisplay)}</span>`
                 : `<span style="color: #909399;">-</span>`;
 
+            const serviceName = studentInfo.serviceName || item.serviceName || '-';
+            const cardTypeHtml = serviceName && serviceName !== '-'
+                ? `<span class="student-card-badge" title="${escapeHtml(serviceName)}">${escapeHtml(serviceName)}</span>`
+                : `<span style="color: #909399;">-</span>`;
+
             const exceptionName = exceptionTypeNames[exceptionType] || '-';
             const locInfo = item.locationInfo || (item.studentInfo && item.studentInfo.locationInfo) || (item.rawData && item.rawData.locationInfo);
             const hasLocation = locInfo && typeof locInfo.latitude !== 'undefined' && typeof locInfo.longitude !== 'undefined' && locInfo.latitude !== null && locInfo.longitude !== null && locInfo.latitude !== '' && locInfo.longitude !== '';
@@ -1427,6 +1432,7 @@ class UserListApp {
                 <td class="school-cell" title="${escapeHtml(schoolName)}">${escapeHtml(schoolName)}</td>
                 <td class="teacher-cell" title="${escapeHtml(teacherName)}">${escapeHtml(teacherName)}</td>
                 <td style="text-align: center;">${gradeHtml}</td>
+                <td class="card-type-cell" style="text-align: center;">${cardTypeHtml}</td>
                 <td style="text-align: center;">${versionHtml}</td>
                 <td class="device-cell" style="text-align: center;" title="${escapeHtml(deviceName + (deviceId && deviceId !== '-' ? '\n设备ID: ' + deviceId : ''))}">${escapeHtml(deviceName)}</td>
                 <td class="time-cell" style="text-align: center;">
