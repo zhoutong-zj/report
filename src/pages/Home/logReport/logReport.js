@@ -222,19 +222,15 @@ document.addEventListener('DOMContentLoaded', () => {
                 top: 25,
                 left: 55,
                 right: 35,
-                bottom: labels && labels.length > 8 ? 45 : 28
+                bottom: 20
             },
             xAxis: {
                 type: 'category',
                 data: labels,
                 boundaryGap: false,
                 axisLine: { lineStyle: { color: colors.borderColor || '#e2e8f0' } },
-                axisLabel: {
-                    color: colors.textColor || '#909399',
-                    interval: 0,
-                    rotate: labels && labels.length > 8 ? 25 : 0,
-                    fontSize: 11
-                }
+                axisTick: { show: false },
+                axisLabel: { show: false }
             },
             yAxis: {
                 type: 'value',

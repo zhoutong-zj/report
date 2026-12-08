@@ -1,0 +1,1360 @@
+(function () {
+    'use strict';
+
+    const STORAGE_MODE_KEY = 'dau_local_db_mode_enabled';
+
+    document.addEventListener('DOMContentLoaded', () => {
+        const toggleEl = document.getElementById('localModeToggle');
+        const legacyContainer = document.getElementById('legacyDauContainer');
+        const localContainer = document.getElementById('localDauContainer');
+        const legacyDateFilter = document.getElementById('legacyDateFilter');
+        const pageTitleEl = document.getElementById('dauPageTitle');
+        const pageSubtitleEl = document.getElementById('dauPageSubtitle');
+        const localBadgeEl = document.getElementById('localModeActiveBadge');
+        const legacyDateInput = document.getElementById('dauDateInput');
+
+        if (!toggleEl || !legacyContainer || !localContainer) return;
+
+        // Period & Sync DOM
+        const periodTabs = document.querySelectorAll('.local-period-tab');
+        const quickPillsWrap = document.getElementById('localQuickPills');
+        const periodStepperWrap = document.getElementById('localPeriodStepper');
+        const prevPeriodBtn = document.getElementById('localPrevPeriodBtn');
+        const nextPeriodBtn = document.getElementById('localNextPeriodBtn');
+        const singleDateInput = document.getElementById('localSingleDate');
+        const monthInput = document.getElementById('localMonthInput');
+        const weekLabelEl = document.getElementById('localWeekLabel');
+        const customRangeWrap = document.getElementById('localCustomRangeWrap');
+        const startDateInput = document.getElementById('localStartDate');
+        const endDateInput = document.getElementById('localEndDate');
+        const queryBtn = document.getElementById('localQueryBtn');
+        const scopeBadgeEl = document.getElementById('localScopeBadge');
+
+        const syncTodayBtn = document.getElementById('localSyncTodayBtn');
+        const syncHistoryBtn = document.getElementById('localSyncHistoryBtn');
+        const syncHistoryMenu = document.getElementById('localSyncHistoryMenu');
+        const cloudBtn = document.getElementById('localCloudBtn');
+        const cloudMenu = document.getElementById('localCloudMenu');
+        const backupBtn = document.getElementById('localBackupBtn');
+        const restoreBtn = document.getElementById('localRestoreBtn');
+
+        const dbMetaText = document.getElementById('localDbMetaText');
+        const syncProgressWrap = document.getElementById('localSyncProgressWrap');
+        const syncProgressText = document.getElementById('localSyncProgressText');
+        const syncProgressFill = document.getElementById('localSyncProgressFill');
+
+        const emptyGuide = document.getElementById('localEmptyGuide');
+        const emptySync7Btn = document.getElementById('emptySync7Btn');
+        const emptySync30Btn = document.getElementById('emptySync30Btn');
+        const emptyRestoreBtn = document.getElementById('emptyRestoreBtn');
+
+        // KPI DOM
+        const kpiRangeLabel = document.getElementById('kpiRangeLabel');
+        const kpiRangeUsers = document.getElementById('kpiRangeUsers');
+        const kpiDeltaBadge = document.getElementById('kpiDeltaBadge');
+        const kpiRangeSub = document.getElementById('kpiRangeSub');
+        const kpiSecondLabel = document.getElementById('kpiSecondLabel');
+        const kpiSecondValue = document.getElementById('kpiSecondValue');
+        const kpiStickinessSub = document.getElementById('kpiStickinessSub');
+        const kpiNewUsers = document.getElementById('kpiNewUsers');
+        const kpiReturningUsers = document.getElementById('kpiReturningUsers');
+        const kpiNewUsersSub = document.getElementById('kpiNewUsersSub');
+        const kpiSchoolCount = document.getElementById('kpiSchoolCount');
+        const kpiPeakWrap = document.getElementById('kpiPeakWrap');
+        const kpiSchoolSub = document.getElementById('kpiSchoolSub');
+
+        // Chart & Table DOM
+        const chartTabs = document.querySelectorAll('.local-chart-tab');
+        const chartSubtitle = document.getElementById('localChartSubtitle');
+        const resetFilterBtn = document.getElementById('localResetFilterBtn');
+        const mainChartDom = document.getElementById('localMainChart');
+
+        const searchInput = document.getElementById('localSearchInput');
+        const schoolSelect = document.getElementById('localSchoolSelect');
+        const versionSelect = document.getElementById('localVersionSelect');
+        const cardSelect = document.getElementById('localCardSelect');
+        const sortBtn = document.getElementById('localSortBtn');
+        const sortText = document.getElementById('localSortText');
+        const tableSummary = document.getElementById('localTableSummary');
+        const tableBody = document.getElementById('localTableBody');
+        const prevPageBtn = document.getElementById('localPrevPageBtn');
+        const nextPageBtn = document.getElementById('localNextPageBtn');
+        const pageInfo = document.getElementById('localPageInfo');
+        const toastEl = document.getElementById('dauToast');
+
+        // State
+        let isLocalMode = false;
+        let currentPeriodMode = 'dau'; // 'dau' | 'wau' | 'mau' | 'custom'
+        let currentSubPreset = 'today'; // dau: 'today'|'yesterday'|'dayBefore'|'pick'; wau: 'thisWeek'|'lastWeek'|'rolling7'; mau: 'thisMonth'|'lastMonth'|'rolling30'
+        let currentRange = {
+            startDate: '',
+            endDate: '',
+            prevStartDate: '',
+            prevEndDate: '',
+            trendStartDate: '',
+            trendEndDate: '',
+            title: '',
+            compareLabel: '较上期',
+            daysCount: 1
+        };
+
+        let currentChartTab = 'trend'; // 'trend' | 'school' | 'freq'
+        let sortBy = 'lastActive'; // 'lastActive' | 'activeDays'
+        let sortDir = 'desc';
+        let currentPage = 1;
+        const pageSize = 100;
+        let lastTotalUsers = 0;
+        let lastOverviewData = null;
+        let mainChart = null;
+        let syncPollTimer = null;
+        let searchDebounceTimer = null;
+        let savedLegacySubtitle = '';
+        let toastTimer = null;
+
+        // ==========================================
+        // Date & Period Calculation Helpers
+        // ==========================================
+        function getTodayStr() {
+            const d = new Date();
+            return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        }
+
+        function shiftDate(dateStr, deltaDays) {
+            const parts = String(dateStr).split('-');
+            const d = new Date(Date.UTC(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2])));
+            d.setUTCDate(d.getUTCDate() + deltaDays);
+            return d.toISOString().slice(0, 10);
+        }
+
+        function diffDaysInclusive(startStr, endStr) {
+            const s = new Date(`${startStr}T00:00:00Z`);
+            const e = new Date(`${endStr}T00:00:00Z`);
+            if (isNaN(s.getTime()) || isNaN(e.getTime())) return 1;
+            return Math.max(1, Math.round((e - s) / 86400000) + 1);
+        }
+
+        function getWeekRangeContaining(dateStr) {
+            const parts = String(dateStr).split('-');
+            const d = new Date(Date.UTC(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2])));
+            const day = d.getUTCDay() || 7; // Mon=1 .. Sun=7
+            const mon = new Date(d);
+            mon.setUTCDate(d.getUTCDate() - (day - 1));
+            const sun = new Date(mon);
+            sun.setUTCDate(mon.getUTCDate() + 6);
+            return {
+                start: mon.toISOString().slice(0, 10),
+                end: sun.toISOString().slice(0, 10)
+            };
+        }
+
+        function getMonthRange(ymStr) {
+            const parts = String(ymStr).split('-');
+            const y = Number(parts[0]);
+            const m = Number(parts[1]);
+            const first = new Date(Date.UTC(y, m - 1, 1));
+            const last = new Date(Date.UTC(y, m, 0));
+            return {
+                ym: `${y}-${String(m).padStart(2, '0')}`,
+                label: `${y}年${m}月`,
+                start: first.toISOString().slice(0, 10),
+                end: last.toISOString().slice(0, 10)
+            };
+        }
+
+        function shiftMonth(ymStr, deltaMonths) {
+            const parts = String(ymStr).split('-');
+            const d = new Date(Date.UTC(Number(parts[0]), Number(parts[1]) - 1 + deltaMonths, 1));
+            return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+        }
+
+        function formatShortMD(dateStr) {
+            return String(dateStr || '').slice(5).replace('-', '/');
+        }
+
+        function showToast(msg) {
+            if (!toastEl) return;
+            toastEl.textContent = msg;
+            toastEl.style.display = 'block';
+            setTimeout(() => toastEl.classList.add('show'), 10);
+            if (toastTimer) clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toastEl.classList.remove('show');
+                setTimeout(() => { toastEl.style.display = 'none'; }, 250);
+            }, 2600);
+        }
+
+        function escapeHtml(str) {
+            return String(str || '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        function formatBytes(bytes) {
+            const n = Number(bytes || 0);
+            if (n < 1024) return `${n} B`;
+            if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
+            return `${(n / (1024 * 1024)).toFixed(2)} MB`;
+        }
+
+        function formatDateTime(isoStr) {
+            if (!isoStr) return '-';
+            const d = new Date(isoStr);
+            if (isNaN(d.getTime())) return String(isoStr);
+            return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}:${String(d.getSeconds()).padStart(2, '0')}`;
+        }
+
+        function getOssConfig() {
+            try {
+                const raw = localStorage.getItem('oss_tool_config');
+                if (!raw) return null;
+                const cfg = JSON.parse(raw);
+                if (!cfg.accessKeyId || !cfg.accessKeySecret || !cfg.endpoint || !cfg.bucket) return null;
+                return cfg;
+            } catch (_) {
+                return null;
+            }
+        }
+
+        async function checkLocalServerHealth() {
+            if (window.location.protocol === 'file:') {
+                return { ok: false, reason: '当前是 file:// 打开，请使用 npm run dev 通过 http://localhost:3000 访问后再开启本地库模式' };
+            }
+            try {
+                const resp = await fetch('/api/health', { cache: 'no-store' });
+                if (!resp.ok) {
+                    return { ok: false, reason: '本地 SQLite 服务未响应，请先运行 npm run dev 启动服务' };
+                }
+                const data = await resp.json();
+                if (data && data.ok) return { ok: true, data };
+                return { ok: false, reason: '本地 SQLite 服务状态异常' };
+            } catch (_) {
+                return { ok: false, reason: '未检测到本地 SQLite 服务，请在项目根目录运行 npm run dev' };
+            }
+        }
+
+        // ==========================================
+        // Friendly Period Builder & UI Controls
+        // ==========================================
+        function setDauDay(dateStr) {
+            const today = getTodayStr();
+            const d = dateStr || today;
+            const prev = shiftDate(d, -1);
+            currentRange = {
+                startDate: d,
+                endDate: d,
+                prevStartDate: prev,
+                prevEndDate: prev,
+                trendStartDate: shiftDate(d, -13),
+                trendEndDate: d,
+                title: d === today ? '今日日活 (DAU)' : (d === shiftDate(today, -1) ? '昨日日活 (DAU)' : `${d} 日活 (DAU)`),
+                compareLabel: '较前一日',
+                daysCount: 1
+            };
+            if (d === today) currentSubPreset = 'today';
+            else if (d === shiftDate(today, -1)) currentSubPreset = 'yesterday';
+            else if (d === shiftDate(today, -2)) currentSubPreset = 'dayBefore';
+            else currentSubPreset = 'pick';
+
+            singleDateInput.value = d;
+            renderPeriodControls();
+        }
+
+        function setWauByPreset(preset, anchorDate) {
+            const today = getTodayStr();
+            currentSubPreset = preset;
+
+            if (preset === 'rolling7') {
+                const end = anchorDate || today;
+                const start = shiftDate(end, -6);
+                const prevEnd = shiftDate(start, -1);
+                const prevStart = shiftDate(prevEnd, -6);
+                currentRange = {
+                    startDate: start,
+                    endDate: end,
+                    prevStartDate: prevStart,
+                    prevEndDate: prevEnd,
+                    trendStartDate: shiftDate(end, -55),
+                    trendEndDate: end,
+                    title: '近 7 天周活 (滚动 WAU)',
+                    compareLabel: '较前 7 天',
+                    daysCount: 7
+                };
+            } else {
+                const refDate = anchorDate || (preset === 'lastWeek' ? shiftDate(today, -7) : today);
+                const wk = getWeekRangeContaining(refDate);
+                const todayWk = getWeekRangeContaining(today);
+                const lastWk = getWeekRangeContaining(shiftDate(today, -7));
+                const prevStart = shiftDate(wk.start, -7);
+                const prevEnd = shiftDate(wk.end, -7);
+
+                let title = `自然周活 (${formatShortMD(wk.start)}~${formatShortMD(wk.end)})`;
+                if (wk.start === todayWk.start) {
+                    title = '本周周活 (自然周 WAU)';
+                    currentSubPreset = 'thisWeek';
+                } else if (wk.start === lastWk.start) {
+                    title = '上周周活 (自然周 WAU)';
+                    currentSubPreset = 'lastWeek';
+                } else {
+                    currentSubPreset = 'pickWeek';
+                }
+
+                currentRange = {
+                    startDate: wk.start,
+                    endDate: wk.end,
+                    prevStartDate: prevStart,
+                    prevEndDate: prevEnd,
+                    trendStartDate: shiftDate(wk.end, -55),
+                    trendEndDate: wk.end,
+                    title,
+                    compareLabel: '较上一周',
+                    daysCount: 7
+                };
+            }
+            renderPeriodControls();
+        }
+
+        function setMauByPreset(preset, ymOrDate) {
+            const today = getTodayStr();
+            const todayYm = today.slice(0, 7);
+            const lastYm = shiftMonth(todayYm, -1);
+            currentSubPreset = preset;
+
+            if (preset === 'rolling30') {
+                const end = today;
+                const start = shiftDate(end, -29);
+                const prevEnd = shiftDate(start, -1);
+                const prevStart = shiftDate(prevEnd, -29);
+                const trendStartYm = shiftMonth(todayYm, -5);
+                currentRange = {
+                    startDate: start,
+                    endDate: end,
+                    prevStartDate: prevStart,
+                    prevEndDate: prevEnd,
+                    trendStartDate: `${trendStartYm}-01`,
+                    trendEndDate: end,
+                    title: '近 30 天月活 (滚动 MAU)',
+                    compareLabel: '较前 30 天',
+                    daysCount: 30
+                };
+                monthInput.value = todayYm;
+            } else {
+                const targetYm = ymOrDate
+                    ? String(ymOrDate).slice(0, 7)
+                    : (preset === 'lastMonth' ? lastYm : todayYm);
+                const mRange = getMonthRange(targetYm);
+                const prevMRange = getMonthRange(shiftMonth(targetYm, -1));
+                const trendStartYm = shiftMonth(targetYm, -5);
+
+                let title = `${mRange.label} 月活 (MAU)`;
+                if (targetYm === todayYm) {
+                    title = `本月月活 (${mRange.label} · MAU)`;
+                    currentSubPreset = 'thisMonth';
+                } else if (targetYm === lastYm) {
+                    title = `上月月活 (${mRange.label} · MAU)`;
+                    currentSubPreset = 'lastMonth';
+                } else {
+                    currentSubPreset = 'pickMonth';
+                }
+
+                currentRange = {
+                    startDate: mRange.start,
+                    endDate: mRange.end,
+                    prevStartDate: prevMRange.start,
+                    prevEndDate: prevMRange.end,
+                    trendStartDate: `${trendStartYm}-01`,
+                    trendEndDate: mRange.end,
+                    title,
+                    compareLabel: '较上个月',
+                    daysCount: diffDaysInclusive(mRange.start, mRange.end)
+                };
+                monthInput.value = targetYm;
+            }
+            renderPeriodControls();
+        }
+
+        function setCustomRange(start, end) {
+            const today = getTodayStr();
+            const s = start || shiftDate(today, -13);
+            const e = end || today;
+            const days = diffDaysInclusive(s, e);
+            const prevEnd = shiftDate(s, -1);
+            const prevStart = shiftDate(prevEnd, -(days - 1));
+            currentRange = {
+                startDate: s,
+                endDate: e,
+                prevStartDate: prevStart,
+                prevEndDate: prevEnd,
+                trendStartDate: s,
+                trendEndDate: e,
+                title: `自定义区间活跃 (共 ${days} 天)`,
+                compareLabel: `较前 ${days} 天`,
+                daysCount: days
+            };
+            startDateInput.value = s;
+            endDateInput.value = e;
+            renderPeriodControls();
+        }
+
+        function renderPeriodControls() {
+            // 1. Render quick pills for current mode
+            let pills = [];
+            if (currentPeriodMode === 'dau') {
+                pills = [
+                    { key: 'today', label: '今天' },
+                    { key: 'yesterday', label: '昨天' },
+                    { key: 'dayBefore', label: '前天' }
+                ];
+            } else if (currentPeriodMode === 'wau') {
+                pills = [
+                    { key: 'thisWeek', label: '本周 (自然周)' },
+                    { key: 'lastWeek', label: '上周' },
+                    { key: 'rolling7', label: '近 7 天 (滚动)' }
+                ];
+            } else if (currentPeriodMode === 'mau') {
+                pills = [
+                    { key: 'thisMonth', label: '本月 (自然月)' },
+                    { key: 'lastMonth', label: '上月' },
+                    { key: 'rolling30', label: '近 30 天 (滚动)' }
+                ];
+            }
+
+            if (pills.length > 0) {
+                quickPillsWrap.style.display = 'inline-flex';
+                quickPillsWrap.innerHTML = pills.map(p =>
+                    `<button type="button" class="local-quick-pill ${currentSubPreset === p.key ? 'active' : ''}" data-preset="${p.key}">${p.label}</button>`
+                ).join('');
+                quickPillsWrap.querySelectorAll('.local-quick-pill').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        const preset = btn.getAttribute('data-preset');
+                        const today = getTodayStr();
+                        if (currentPeriodMode === 'dau') {
+                            if (preset === 'today') setDauDay(today);
+                            else if (preset === 'yesterday') setDauDay(shiftDate(today, -1));
+                            else if (preset === 'dayBefore') setDauDay(shiftDate(today, -2));
+                        } else if (currentPeriodMode === 'wau') {
+                            setWauByPreset(preset);
+                        } else if (currentPeriodMode === 'mau') {
+                            setMauByPreset(preset);
+                        }
+                        currentPage = 1;
+                        loadLocalDashboard();
+                    });
+                });
+            } else {
+                quickPillsWrap.style.display = 'none';
+                quickPillsWrap.innerHTML = '';
+            }
+
+            // 2. Toggle stepper / inputs per mode
+            if (currentPeriodMode === 'custom') {
+                periodStepperWrap.style.display = 'none';
+                customRangeWrap.style.display = 'flex';
+            } else {
+                periodStepperWrap.style.display = 'inline-flex';
+                customRangeWrap.style.display = 'none';
+                singleDateInput.style.display = currentPeriodMode === 'dau' ? 'inline-block' : 'none';
+                weekLabelEl.style.display = currentPeriodMode === 'wau' ? 'inline-flex' : 'none';
+                monthInput.style.display = currentPeriodMode === 'mau' ? 'inline-block' : 'none';
+
+                if (currentPeriodMode === 'dau') {
+                    prevPeriodBtn.textContent = '‹ 前一天';
+                    nextPeriodBtn.textContent = '后一天 ›';
+                } else if (currentPeriodMode === 'wau') {
+                    prevPeriodBtn.textContent = '‹ 上一周';
+                    nextPeriodBtn.textContent = '下一周 ›';
+                    weekLabelEl.textContent = `${currentRange.startDate} ~ ${currentRange.endDate}`;
+                } else if (currentPeriodMode === 'mau') {
+                    prevPeriodBtn.textContent = '‹ 上个月';
+                    nextPeriodBtn.textContent = '下个月 ›';
+                }
+            }
+
+            // 3. Clear scope badge
+            if (currentPeriodMode === 'dau') {
+                scopeBadgeEl.textContent = `当前统计：${currentRange.startDate}（单日去重）`;
+            } else {
+                scopeBadgeEl.textContent = `当前统计：${currentRange.startDate} 至 ${currentRange.endDate}（共 ${currentRange.daysCount} 天，按账号去重）`;
+            }
+        }
+
+        function switchPeriodMode(mode) {
+            currentPeriodMode = mode;
+            periodTabs.forEach(t => {
+                t.classList.toggle('active', t.getAttribute('data-mode') === mode);
+            });
+            const today = getTodayStr();
+            if (mode === 'dau') {
+                setDauDay((legacyDateInput && legacyDateInput.value) || today);
+            } else if (mode === 'wau') {
+                setWauByPreset('thisWeek');
+            } else if (mode === 'mau') {
+                setMauByPreset('thisMonth');
+            } else {
+                setCustomRange(shiftDate(today, -13), today);
+            }
+            currentPage = 1;
+            loadLocalDashboard();
+        }
+
+        // ==========================================
+        // Mode Entry / Exit
+        // ==========================================
+        async function enterLocalMode(fromInit = false) {
+            const health = await checkLocalServerHealth();
+            if (!health.ok) {
+                toggleEl.checked = false;
+                try { localStorage.setItem(STORAGE_MODE_KEY, 'false'); } catch (_) { }
+                if (!fromInit) showToast(health.reason);
+                return;
+            }
+
+            isLocalMode = true;
+            toggleEl.checked = true;
+            try { localStorage.setItem(STORAGE_MODE_KEY, 'true'); } catch (_) { }
+
+            if (pageSubtitleEl && !savedLegacySubtitle) {
+                savedLegacySubtitle = pageSubtitleEl.textContent;
+            }
+            if (pageTitleEl) pageTitleEl.textContent = '活跃分析 (日活 / 周活 / 月活)';
+            if (localBadgeEl) localBadgeEl.style.display = 'inline-flex';
+            if (legacyDateFilter) legacyDateFilter.style.display = 'none';
+            legacyContainer.style.display = 'none';
+            localContainer.style.display = 'flex';
+
+            if (!currentRange.startDate) {
+                setDauDay((legacyDateInput && legacyDateInput.value) || getTodayStr());
+            }
+
+            updateDbMeta(health.data.dbSummary);
+            await refreshSyncStatus();
+            await loadLocalDashboard();
+        }
+
+        function exitLocalMode() {
+            isLocalMode = false;
+            toggleEl.checked = false;
+            try { localStorage.setItem(STORAGE_MODE_KEY, 'false'); } catch (_) { }
+
+            if (syncPollTimer) {
+                clearInterval(syncPollTimer);
+                syncPollTimer = null;
+            }
+            if (pageTitleEl) pageTitleEl.textContent = '单日日活详细数据列表';
+            if (pageSubtitleEl && savedLegacySubtitle) {
+                pageSubtitleEl.textContent = savedLegacySubtitle;
+            }
+            if (localBadgeEl) localBadgeEl.style.display = 'none';
+            if (legacyDateFilter) legacyDateFilter.style.display = 'flex';
+            localContainer.style.display = 'none';
+            legacyContainer.style.display = 'flex';
+            window.dispatchEvent(new Event('resize'));
+        }
+
+        function updateDbMeta(summary) {
+            if (!dbMetaText || !summary) return;
+            if (!summary.totalRecords) {
+                dbMetaText.textContent = `本地库：暂无数据 · 文件大小 ${formatBytes(summary.fileSizeBytes)}`;
+                return;
+            }
+            const rangeText = summary.minDate && summary.maxDate ? `${summary.minDate} ~ ${summary.maxDate}` : '-';
+            dbMetaText.textContent = `本地库已同步 ${summary.activeDays} 天 (${rangeText}) · ${summary.uniqueUsers} 位独立用户 · ${summary.totalRecords} 条记录 · ${formatBytes(summary.fileSizeBytes)}`;
+        }
+
+        function updateFilterDropdowns(options) {
+            if (!options) return;
+            const prevSchool = schoolSelect.value || 'all';
+            const prevVersion = versionSelect.value || 'all';
+            const prevCard = cardSelect.value || 'all';
+
+            let sHtml = '<option value="all">全部学校</option>';
+            (options.schools || []).forEach(s => {
+                sHtml += `<option value="${escapeHtml(s.schoolId)}">${escapeHtml(s.schoolName)} (${s.activeUsers}人)</option>`;
+            });
+            schoolSelect.innerHTML = sHtml;
+            if (Array.from(schoolSelect.options).some(o => o.value === prevSchool)) schoolSelect.value = prevSchool;
+
+            let vHtml = '<option value="all">全部版本</option>';
+            (options.versions || []).forEach(v => {
+                const label = v.appVersion === '-' ? `未知版本 (${v.activeUsers}人)` : `v${v.appVersion} (${v.activeUsers}人)`;
+                vHtml += `<option value="${escapeHtml(v.appVersion)}">${escapeHtml(label)}</option>`;
+            });
+            versionSelect.innerHTML = vHtml;
+            if (Array.from(versionSelect.options).some(o => o.value === prevVersion)) versionSelect.value = prevVersion;
+
+            let cHtml = '<option value="all">全部卡类型</option>';
+            (options.cards || []).forEach(c => {
+                const label = c.serviceName === '-' ? `未标注卡类型 (${c.activeUsers}人)` : `${c.serviceName} (${c.activeUsers}人)`;
+                cHtml += `<option value="${escapeHtml(c.serviceName)}">${escapeHtml(label)}</option>`;
+            });
+            cardSelect.innerHTML = cHtml;
+            if (Array.from(cardSelect.options).some(o => o.value === prevCard)) cardSelect.value = prevCard;
+        }
+
+        function hasActiveDimFilter() {
+            return schoolSelect.value !== 'all' || versionSelect.value !== 'all' || cardSelect.value !== 'all' || (searchInput.value || '').trim() !== '';
+        }
+
+        // ==========================================
+        // Data Loading & Rendering
+        // ==========================================
+        async function loadLocalDashboard() {
+            if (!isLocalMode) return;
+            const params = new URLSearchParams({
+                mode: currentPeriodMode,
+                startDate: currentRange.startDate,
+                endDate: currentRange.endDate,
+                trendStartDate: currentRange.trendStartDate,
+                trendEndDate: currentRange.trendEndDate,
+                prevStartDate: currentRange.prevStartDate,
+                prevEndDate: currentRange.prevEndDate,
+                schoolId: schoolSelect.value || 'all',
+                version: versionSelect.value || 'all',
+                serviceName: cardSelect.value || 'all'
+            });
+
+            try {
+                const resp = await fetch(`/api/metrics/overview?${params.toString()}`, { cache: 'no-store' });
+                const json = await resp.json();
+                if (!json.ok) {
+                    showToast(json.error || '查询失败');
+                    return;
+                }
+
+                updateDbMeta(json.dbSummary);
+                lastOverviewData = json.data;
+
+                const isDbEmpty = !json.dbSummary || json.dbSummary.totalRecords === 0;
+                emptyGuide.style.display = isDbEmpty ? 'flex' : 'none';
+
+                renderKpis(json.data);
+                updateFilterDropdowns(json.data.filterOptions);
+                renderChart(json.data);
+
+                if (pageSubtitleEl) {
+                    pageSubtitleEl.textContent = `${currentRange.title} · 去重活跃 ${json.data.kpis.activeUsers} 人 · 覆盖 ${json.data.kpis.schoolCount} 所学校`;
+                }
+
+                resetFilterBtn.style.display = hasActiveDimFilter() ? 'inline-flex' : 'none';
+                await loadLocalUsers();
+            } catch (err) {
+                console.error('loadLocalDashboard error:', err);
+                showToast('读取本地数据库失败，请确认本地服务正常运行');
+            }
+        }
+
+        function renderKpis(data) {
+            const k = data.kpis || {};
+            const active = k.activeUsers || 0;
+
+            // Card 1: Clear Primary Metric + Period-over-Period Delta
+            kpiRangeLabel.textContent = currentRange.title;
+            kpiRangeUsers.textContent = active;
+            if (k.prevActiveUsers !== null && k.prevActiveUsers !== undefined) {
+                kpiDeltaBadge.style.display = 'inline-flex';
+                const d = k.delta || 0;
+                const pctText = k.deltaPct !== null && k.deltaPct !== undefined ? ` (${d > 0 ? '+' : ''}${k.deltaPct}%)` : '';
+                if (d > 0) {
+                    kpiDeltaBadge.className = 'kpi-delta up';
+                    kpiDeltaBadge.textContent = `${currentRange.compareLabel} ↑ +${d}${pctText}`;
+                } else if (d < 0) {
+                    kpiDeltaBadge.className = 'kpi-delta down';
+                    kpiDeltaBadge.textContent = `${currentRange.compareLabel} ↓ ${d}${pctText}`;
+                } else {
+                    kpiDeltaBadge.className = 'kpi-delta flat';
+                    kpiDeltaBadge.textContent = `${currentRange.compareLabel} 持平`;
+                }
+            } else {
+                kpiDeltaBadge.style.display = 'none';
+            }
+
+            if (currentPeriodMode === 'dau') {
+                kpiRangeSub.textContent = `统计日期：${currentRange.startDate}（按账号去重）`;
+            } else {
+                kpiRangeSub.textContent = `统计范围：${currentRange.startDate} ~ ${currentRange.endDate} · 有数据 ${k.coveredDays || 0} 天`;
+            }
+
+            // Card 2: DAU mode shows WAU/MAU snapshot; WAU/MAU/Custom shows Avg DAU & Avg Days
+            if (currentPeriodMode === 'dau') {
+                kpiSecondLabel.textContent = '近 7 天周活 / 近 30 天月活';
+                kpiSecondValue.innerHTML = `<span>WAU <strong>${k.wau || 0}</strong></span><span class="triple-sep">/</span><span>MAU <strong>${k.mau || 0}</strong></span>`;
+                kpiStickinessSub.textContent = `当日 DAU/MAU 黏性比：${k.stickiness || 0}%`;
+            } else {
+                const avgDays = active > 0 ? (k.totalCheckins / active).toFixed(1) : '0';
+                kpiSecondLabel.textContent = '日均活跃 (Avg DAU) / 人均天数';
+                kpiSecondValue.innerHTML = `<span><strong>${k.avgDau || 0}</strong> 人/天</span><span class="triple-sep">·</span><span><strong>${avgDays}</strong> 天/人</span>`;
+                kpiStickinessSub.textContent = `累计活跃 ${k.totalCheckins || 0} 人次 · 周期黏性比 ${k.periodStickiness || 0}%`;
+            }
+
+            // Card 3: New vs Returning Users
+            const newU = k.newUsers || 0;
+            const retU = k.returningUsers || 0;
+            const newPct = active > 0 ? ((newU / active) * 100).toFixed(1) : '0';
+            const retPct = active > 0 ? ((retU / active) * 100).toFixed(1) : '0';
+            kpiNewUsers.textContent = newU;
+            kpiReturningUsers.textContent = retU;
+            kpiNewUsersSub.textContent = `首次活跃占 ${newPct}% · 老用户回访占 ${retPct}%`;
+
+            // Card 4: Schools & Peak Day
+            kpiSchoolCount.textContent = k.schoolCount || 0;
+            if (currentPeriodMode === 'dau') {
+                kpiPeakWrap.innerHTML = `共 <strong>${active}</strong> 人`;
+                kpiSchoolSub.textContent = `当日共有 ${k.schoolCount || 0} 所学校产生学习活跃`;
+            } else if (k.peakDate) {
+                kpiPeakWrap.innerHTML = `峰值 <strong>${k.peakUsers}</strong> 人`;
+                kpiSchoolSub.textContent = `本周期最高峰日：${k.peakDate}（${k.peakUsers} 人）`;
+            } else {
+                kpiPeakWrap.innerHTML = `峰值 <strong>0</strong> 人`;
+                kpiSchoolSub.textContent = '当前周期暂无活跃记录';
+            }
+        }
+
+        function renderChart(data) {
+            if (!mainChartDom || typeof echarts === 'undefined' || !data) return;
+            const theme = window.ThemeManager ? window.ThemeManager.getTheme() : 'dark';
+            const colors = window.ThemeManager ? window.ThemeManager.getChartTheme(theme) : {};
+            const isDark = theme === 'dark';
+
+            if (mainChart && !mainChart.isDisposed()) {
+                mainChart.dispose();
+            }
+            mainChart = echarts.init(mainChartDom, isDark ? 'dark' : null);
+
+            let option = null;
+
+            if (currentChartTab === 'trend') {
+                const trend = data.trend || [];
+                const labels = trend.map(t => t.shortLabel || t.bucket);
+                const modeTitle = currentPeriodMode === 'wau' ? '周活人数' : (currentPeriodMode === 'mau' ? '月活人数' : '日活人数');
+                const trendDesc = currentPeriodMode === 'dau'
+                    ? '近 14 天每日日活趋势（橙色为当前选中日期，点击任意一天可快速切换）'
+                    : (currentPeriodMode === 'wau'
+                        ? '近 8 周自然周周活对比（橙色为当前选中周，点击任意一周可查看该周详情）'
+                        : (currentPeriodMode === 'mau'
+                            ? '近 6 个月自然月月活对比（橙色为当前选中月，点击任意月份可查看该月详情）'
+                            : '自定义区间内每日活跃人数变化（点击某一天可下钻）'));
+                chartSubtitle.textContent = trendDesc;
+
+                const isBar = currentPeriodMode === 'wau' || currentPeriodMode === 'mau';
+                const seriesData = trend.map(t => {
+                    const isFocused = (t.startDate === currentRange.startDate && t.endDate === currentRange.endDate)
+                        || (currentPeriodMode === 'dau' && t.bucket === currentRange.startDate);
+                    return {
+                        value: t.activeUsers,
+                        raw: t,
+                        itemStyle: isFocused ? {
+                            color: '#f59e0b',
+                            borderRadius: isBar ? [5, 5, 0, 0] : 0
+                        } : {
+                            color: '#10b981',
+                            borderRadius: isBar ? [5, 5, 0, 0] : 0
+                        },
+                        symbolSize: isFocused ? 11 : 7
+                    };
+                });
+
+                option = {
+                    backgroundColor: 'transparent',
+                    tooltip: {
+                        trigger: 'axis',
+                        formatter: (params) => {
+                            const p = params[0];
+                            if (!p || !p.data || !p.data.raw) return '';
+                            const r = p.data.raw;
+                            return `<div style="font-weight:600;margin-bottom:4px;">${escapeHtml(r.label)}</div>
+                                    <div>${modeTitle}（去重）：<strong style="color:#10b981;">${r.activeUsers}</strong> 人</div>
+                                    <div>累计活跃人次：${r.checkins} 次</div>
+                                    <div style="font-size:11px;color:#94a3b8;margin-top:4px;">💡 点击可切换到该周期查看详情</div>`;
+                        }
+                    },
+                    grid: { top: 36, left: 50, right: 24, bottom: 32 },
+                    xAxis: {
+                        type: 'category',
+                        data: labels,
+                        axisLine: { lineStyle: { color: colors.borderColor || '#334155' } },
+                        axisLabel: { color: colors.textColor || '#94a3b8', fontSize: 11 }
+                    },
+                    yAxis: {
+                        type: 'value',
+                        minInterval: 1,
+                        splitLine: { lineStyle: { color: colors.gridColor || 'rgba(148,163,184,0.15)' } },
+                        axisLabel: { color: colors.textColor || '#94a3b8', fontSize: 11 }
+                    },
+                    series: [{
+                        name: modeTitle,
+                        type: isBar ? 'bar' : 'line',
+                        smooth: !isBar,
+                        barMaxWidth: 46,
+                        lineStyle: { width: 3, color: '#10b981' },
+                        areaStyle: isBar ? undefined : {
+                            color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+                                { offset: 0, color: 'rgba(16, 185, 129, 0.32)' },
+                                { offset: 1, color: 'rgba(16, 185, 129, 0.02)' }
+                            ])
+                        },
+                        label: {
+                            show: trend.length <= 31,
+                            position: 'top',
+                            formatter: '{c} 人',
+                            color: isDark ? '#34d399' : '#059669',
+                            fontWeight: 'bold',
+                            fontSize: 11
+                        },
+                        data: seriesData
+                    }]
+                };
+
+                mainChart.on('click', (params) => {
+                    const raw = params && params.data && params.data.raw;
+                    if (!raw || !raw.startDate) return;
+                    if (currentPeriodMode === 'dau') {
+                        setDauDay(raw.startDate);
+                    } else if (currentPeriodMode === 'wau') {
+                        setWauByPreset('pickWeek', raw.startDate);
+                    } else if (currentPeriodMode === 'mau') {
+                        setMauByPreset('pickMonth', raw.bucket);
+                    } else {
+                        setDauDay(raw.startDate);
+                        currentPeriodMode = 'dau';
+                        periodTabs.forEach(t => t.classList.toggle('active', t.getAttribute('data-mode') === 'dau'));
+                    }
+                    currentPage = 1;
+                    loadLocalDashboard();
+                });
+            } else if (currentChartTab === 'school') {
+                const schools = data.schoolBreakdown || [];
+                const selectedSchool = schoolSelect.value || 'all';
+                const needZoom = schools.length > 15;
+                chartSubtitle.textContent = `${currentRange.title} · 全部学校去重活跃人数（共 ${schools.length} 所，点击柱条可筛选该学校${needZoom ? '，支持滑块/滚轮缩放' : ''}）`;
+                option = {
+                    backgroundColor: 'transparent',
+                    tooltip: {
+                        trigger: 'axis',
+                        axisPointer: { type: 'shadow' },
+                        formatter: (params) => {
+                            const p = params[0];
+                            if (!p || !p.data) return '';
+                            const item = p.data.raw;
+                            return `<div style="font-weight:600;margin-bottom:4px;">${escapeHtml(item.schoolName)} (${escapeHtml(item.schoolId)})</div>
+                                    <div>去重活跃人数：<strong style="color:#06b6d4;">${item.activeUsers}</strong> 人</div>
+                                    <div>累计活跃人次：${item.checkins} 次</div>`;
+                        }
+                    },
+                    grid: { top: 36, left: 50, right: 24, bottom: needZoom ? 88 : (schools.length > 8 ? 60 : 32) },
+                    dataZoom: needZoom ? [
+                        {
+                            type: 'slider',
+                            show: true,
+                            xAxisIndex: 0,
+                            start: 0,
+                            end: 100,
+                            height: 18,
+                            bottom: 6,
+                            borderColor: isDark ? '#334155' : '#cbd5e1',
+                            fillerColor: 'rgba(6, 182, 212, 0.22)'
+                        },
+                        { type: 'inside', xAxisIndex: 0 }
+                    ] : undefined,
+                    xAxis: {
+                        type: 'category',
+                        data: schools.map(s => s.schoolName),
+                        axisLabel: {
+                            color: colors.textColor || '#94a3b8',
+                            interval: 0,
+                            rotate: schools.length > 8 ? 28 : 0,
+                            fontSize: 11
+                        }
+                    },
+                    yAxis: {
+                        type: 'value',
+                        minInterval: 1,
+                        splitLine: { lineStyle: { color: colors.gridColor || 'rgba(148,163,184,0.15)' } },
+                        axisLabel: { color: colors.textColor || '#94a3b8', fontSize: 11 }
+                    },
+                    series: [{
+                        name: '去重活跃人数',
+                        type: 'bar',
+                        barMaxWidth: 40,
+                        label: {
+                            show: true,
+                            position: 'top',
+                            formatter: '{c} 人',
+                            color: isDark ? '#38bdf8' : '#0284c7',
+                            fontWeight: 'bold',
+                            fontSize: 11
+                        },
+                        data: schools.map(s => {
+                            const isSelected = selectedSchool !== 'all' && (s.schoolId === selectedSchool || s.schoolName === selectedSchool);
+                            return {
+                                value: s.activeUsers,
+                                raw: s,
+                                itemStyle: {
+                                    color: isSelected
+                                        ? new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+                                            { offset: 0, color: '#f59e0b' },
+                                            { offset: 1, color: '#fbbf24' }
+                                        ])
+                                        : new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+                                            { offset: 0, color: '#06b6d4' },
+                                            { offset: 1, color: '#2563eb' }
+                                        ]),
+                                    borderRadius: [5, 5, 0, 0]
+                                }
+                            };
+                        })
+                    }]
+                };
+
+                mainChart.on('click', (params) => {
+                    const item = params && params.data && params.data.raw;
+                    if (!item) return;
+                    schoolSelect.value = (schoolSelect.value === item.schoolId) ? 'all' : item.schoolId;
+                    currentPage = 1;
+                    loadLocalDashboard();
+                });
+            } else {
+                const freq = data.frequencyBreakdown || [];
+                chartSubtitle.textContent = `${currentRange.title} · 统计每个用户在本周期内分别活跃了多少天（衡量用户黏性）`;
+                option = {
+                    backgroundColor: 'transparent',
+                    tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
+                    grid: { top: 36, left: 50, right: 24, bottom: 32 },
+                    xAxis: {
+                        type: 'category',
+                        data: freq.map(f => f.bucket),
+                        axisLabel: { color: colors.textColor || '#94a3b8', fontSize: 12 }
+                    },
+                    yAxis: {
+                        type: 'value',
+                        minInterval: 1,
+                        splitLine: { lineStyle: { color: colors.gridColor || 'rgba(148,163,184,0.15)' } },
+                        axisLabel: { color: colors.textColor || '#94a3b8', fontSize: 11 }
+                    },
+                    series: [{
+                        name: '用户数',
+                        type: 'bar',
+                        barMaxWidth: 56,
+                        itemStyle: {
+                            color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+                                { offset: 0, color: '#a855f7' },
+                                { offset: 1, color: '#6366f1' }
+                            ]),
+                            borderRadius: [6, 6, 0, 0]
+                        },
+                        label: {
+                            show: true,
+                            position: 'top',
+                            formatter: '{c} 人',
+                            color: isDark ? '#c084fc' : '#7c3aed',
+                            fontWeight: 'bold',
+                            fontSize: 12
+                        },
+                        data: freq.map(f => f.userCount)
+                    }]
+                };
+            }
+
+            mainChart.setOption(option);
+        }
+
+        async function loadLocalUsers() {
+            if (!isLocalMode) return;
+            const offset = (currentPage - 1) * pageSize;
+
+            const params = new URLSearchParams({
+                startDate: currentRange.startDate,
+                endDate: currentRange.endDate,
+                schoolId: schoolSelect.value || 'all',
+                version: versionSelect.value || 'all',
+                serviceName: cardSelect.value || 'all',
+                search: (searchInput.value || '').trim(),
+                sortBy,
+                sortDir,
+                limit: String(pageSize),
+                offset: String(offset)
+            });
+
+            const resp = await fetch(`/api/metrics/users?${params.toString()}`, { cache: 'no-store' });
+            const json = await resp.json();
+            if (!json.ok) return;
+
+            const { total, items } = json.data;
+            lastTotalUsers = total;
+            const totalPages = Math.max(1, Math.ceil(total / pageSize));
+            if (currentPage > totalPages) currentPage = totalPages;
+
+            tableSummary.textContent = `${currentRange.title} · 共 ${total} 位去重活跃用户（第 ${currentPage} / ${totalPages} 页）`;
+            pageInfo.textContent = `${currentPage} / ${totalPages}`;
+            prevPageBtn.disabled = currentPage <= 1;
+            nextPageBtn.disabled = currentPage >= totalPages;
+
+            if (!items || items.length === 0) {
+                tableBody.innerHTML = `<tr><td colspan="11" style="text-align:center;padding:36px;color:#94a3b8;">当前周期及筛选条件下暂无活跃用户记录</td></tr>`;
+                return;
+            }
+
+            tableBody.innerHTML = items.map((u, idx) => {
+                const rowNum = offset + idx + 1;
+                const highClass = u.activeDays >= 4 ? 'high' : '';
+                const daysText = currentPeriodMode === 'dau'
+                    ? '1 天'
+                    : `${u.activeDays} / ${currentRange.daysCount} 天`;
+                return `
+                    <tr>
+                        <td style="text-align:center;">${rowNum}</td>
+                        <td><code>${escapeHtml(u.loginName)}</code></td>
+                        <td><strong>${escapeHtml(u.nickName)}</strong></td>
+                        <td>${escapeHtml(u.schoolName)}</td>
+                        <td>${escapeHtml(u.teacherName)}</td>
+                        <td style="text-align:center;">${escapeHtml(u.serviceName)}</td>
+                        <td style="text-align:center;">${escapeHtml(u.appVersion)}</td>
+                        <td style="text-align:center;">
+                            <span class="active-days-pill ${highClass}">${daysText}</span>
+                        </td>
+                        <td style="text-align:center;">${escapeHtml(u.firstActiveDate || '-')}</td>
+                        <td style="text-align:center;">${escapeHtml(formatDateTime(u.lastActiveAt))}</td>
+                        <td style="text-align:center;">
+                            <button type="button" class="local-btn outline small local-investigate-btn" data-account="${escapeHtml(u.loginName)}" data-date="${escapeHtml(u.rangeLastDate || currentRange.endDate)}">排查</button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+
+            tableBody.querySelectorAll('.local-investigate-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const acc = btn.getAttribute('data-account');
+                    const dt = btn.getAttribute('data-date');
+                    if (dt && legacyDateInput) legacyDateInput.value = dt;
+                    if (typeof window.navigateToSingleQueryFromDau === 'function') {
+                        window.navigateToSingleQueryFromDau(acc);
+                    }
+                });
+            });
+        }
+
+        // ==========================================
+        // Sync & Cloud Backup / Restore
+        // ==========================================
+        async function triggerSync(startDate, endDate, force = false) {
+            const ossConfig = getOssConfig();
+            if (!ossConfig) {
+                showToast('请先前往「OSS 工具」配置 OSS 凭证');
+                return;
+            }
+            try {
+                const resp = await fetch('/api/sync', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ ossConfig, startDate, endDate, force })
+                });
+                const json = await resp.json();
+                if (!json.ok) {
+                    showToast(json.error || '启动同步失败');
+                    return;
+                }
+                showToast(json.alreadyRunning ? '当前已有同步任务在运行中...' : `开始同步 ${startDate} ~ ${endDate}...`);
+                startPollingSyncStatus();
+            } catch (err) {
+                showToast('同步请求失败：' + err.message);
+            }
+        }
+
+        function renderSyncProgress(job) {
+            if (!job) return;
+            if (job.running) {
+                syncProgressWrap.style.display = 'flex';
+                const pct = job.totalDays > 0 ? Math.min(100, Math.round((job.completedDays / job.totalDays) * 100)) : 0;
+                syncProgressFill.style.width = `${pct}%`;
+                const dayPart = job.currentDate ? `正在同步 ${job.currentDate} (${job.currentDayDone}/${job.currentDayTotal})` : '准备中...';
+                syncProgressText.textContent = `${dayPart} · 天数 ${job.completedDays}/${job.totalDays} · 新增/更新 ${job.upsertedRecords} 条 · 跳过未变更 ${job.skippedFiles} 条`;
+                syncTodayBtn.disabled = true;
+                syncHistoryBtn.disabled = true;
+            } else {
+                syncProgressWrap.style.display = 'none';
+                syncTodayBtn.disabled = false;
+                syncHistoryBtn.disabled = false;
+            }
+        }
+
+        async function refreshSyncStatus() {
+            try {
+                const resp = await fetch('/api/sync/status', { cache: 'no-store' });
+                const json = await resp.json();
+                if (!json.ok) return null;
+                updateDbMeta(json.dbSummary);
+                renderSyncProgress(json.job);
+                if (json.job && json.job.running && !syncPollTimer) startPollingSyncStatus();
+                return json;
+            } catch (_) {
+                return null;
+            }
+        }
+
+        function startPollingSyncStatus() {
+            if (syncPollTimer) clearInterval(syncPollTimer);
+            syncPollTimer = setInterval(async () => {
+                const status = await refreshSyncStatus();
+                if (!status || !status.job) return;
+                if (!status.job.running) {
+                    clearInterval(syncPollTimer);
+                    syncPollTimer = null;
+                    if (status.job.error) {
+                        showToast(`同步失败：${status.job.error}`);
+                    } else {
+                        showToast(`同步完成：更新 ${status.job.upsertedRecords} 条，跳过未变更 ${status.job.skippedFiles} 条`);
+                    }
+                    await loadLocalDashboard();
+                }
+            }, 800);
+        }
+
+        async function handleCloudBackup() {
+            const ossConfig = getOssConfig();
+            if (!ossConfig) {
+                showToast('请先前往「OSS 工具」配置 OSS 凭证');
+                return;
+            }
+            showToast('正在备份本地数据库到 OSS...');
+            try {
+                const resp = await fetch('/api/db/backup', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ ossConfig })
+                });
+                const json = await resp.json();
+                if (!json.ok) {
+                    showToast(json.error || '备份失败');
+                    return;
+                }
+                showToast(`备份成功！已上传 ${formatBytes(json.sizeBytes)} 到 OSS`);
+            } catch (err) {
+                showToast('备份失败：' + err.message);
+            }
+        }
+
+        async function handleCloudRestore() {
+            const ossConfig = getOssConfig();
+            if (!ossConfig) {
+                showToast('请先前往「OSS 工具」配置 OSS 凭证');
+                return;
+            }
+            showToast('正在从 OSS 恢复本地数据库...');
+            try {
+                const resp = await fetch('/api/db/restore', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ ossConfig })
+                });
+                const json = await resp.json();
+                if (!json.ok) {
+                    showToast(json.error || '恢复失败（请确认之前已备份过）');
+                    return;
+                }
+                showToast(`恢复成功！已加载 ${json.dbSummary.uniqueUsers} 位用户数据`);
+                currentPage = 1;
+                await loadLocalDashboard();
+            } catch (err) {
+                showToast('恢复失败：' + err.message);
+            }
+        }
+
+        // ==========================================
+        // Event Bindings
+        // ==========================================
+        toggleEl.addEventListener('change', () => {
+            if (toggleEl.checked) enterLocalMode(false);
+            else exitLocalMode();
+        });
+
+        periodTabs.forEach(tab => {
+            tab.addEventListener('click', () => {
+                switchPeriodMode(tab.getAttribute('data-mode') || 'dau');
+            });
+        });
+
+        singleDateInput.addEventListener('change', () => {
+            if (!singleDateInput.value) return;
+            setDauDay(singleDateInput.value);
+            currentPage = 1;
+            loadLocalDashboard();
+        });
+
+        monthInput.addEventListener('change', () => {
+            if (!monthInput.value) return;
+            setMauByPreset('pickMonth', monthInput.value);
+            currentPage = 1;
+            loadLocalDashboard();
+        });
+
+        prevPeriodBtn.addEventListener('click', () => {
+            if (currentPeriodMode === 'dau') {
+                setDauDay(shiftDate(currentRange.startDate, -1));
+            } else if (currentPeriodMode === 'wau') {
+                if (currentSubPreset === 'rolling7') {
+                    setWauByPreset('rolling7', shiftDate(currentRange.endDate, -7));
+                } else {
+                    setWauByPreset('pickWeek', shiftDate(currentRange.startDate, -7));
+                }
+            } else if (currentPeriodMode === 'mau') {
+                const curYm = monthInput.value || currentRange.startDate.slice(0, 7);
+                setMauByPreset('pickMonth', shiftMonth(curYm, -1));
+            }
+            currentPage = 1;
+            loadLocalDashboard();
+        });
+
+        nextPeriodBtn.addEventListener('click', () => {
+            if (currentPeriodMode === 'dau') {
+                setDauDay(shiftDate(currentRange.startDate, 1));
+            } else if (currentPeriodMode === 'wau') {
+                if (currentSubPreset === 'rolling7') {
+                    setWauByPreset('rolling7', shiftDate(currentRange.endDate, 7));
+                } else {
+                    setWauByPreset('pickWeek', shiftDate(currentRange.startDate, 7));
+                }
+            } else if (currentPeriodMode === 'mau') {
+                const curYm = monthInput.value || currentRange.startDate.slice(0, 7);
+                setMauByPreset('pickMonth', shiftMonth(curYm, 1));
+            }
+            currentPage = 1;
+            loadLocalDashboard();
+        });
+
+        queryBtn.addEventListener('click', () => {
+            setCustomRange(startDateInput.value, endDateInput.value);
+            currentPage = 1;
+            loadLocalDashboard();
+        });
+
+        syncTodayBtn.addEventListener('click', () => {
+            const today = getTodayStr();
+            triggerSync(today, today, false);
+        });
+
+        function closeAllDropdowns() {
+            if (syncHistoryMenu) syncHistoryMenu.style.display = 'none';
+            if (cloudMenu) cloudMenu.style.display = 'none';
+        }
+
+        syncHistoryBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const isOpen = syncHistoryMenu.style.display === 'flex';
+            closeAllDropdowns();
+            syncHistoryMenu.style.display = isOpen ? 'none' : 'flex';
+        });
+
+        cloudBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const isOpen = cloudMenu.style.display === 'flex';
+            closeAllDropdowns();
+            cloudMenu.style.display = isOpen ? 'none' : 'flex';
+        });
+
+        document.addEventListener('click', closeAllDropdowns);
+
+        syncHistoryMenu.querySelectorAll('button').forEach(btn => {
+            btn.addEventListener('click', () => {
+                closeAllDropdowns();
+                const days = btn.getAttribute('data-sync-days');
+                const rangeMode = btn.getAttribute('data-sync-range');
+                const forceMode = btn.getAttribute('data-sync-force');
+                const today = getTodayStr();
+
+                if (days) {
+                    const n = Number(days);
+                    triggerSync(shiftDate(today, -(n - 1)), today, false);
+                } else if (rangeMode === 'current') {
+                    triggerSync(currentRange.startDate || today, currentRange.endDate || today, false);
+                } else if (forceMode === 'today') {
+                    triggerSync(today, today, true);
+                }
+            });
+        });
+
+        backupBtn.addEventListener('click', () => { closeAllDropdowns(); handleCloudBackup(); });
+        restoreBtn.addEventListener('click', () => { closeAllDropdowns(); handleCloudRestore(); });
+        emptySync7Btn.addEventListener('click', () => { const t = getTodayStr(); triggerSync(shiftDate(t, -6), t, false); });
+        emptySync30Btn.addEventListener('click', () => { const t = getTodayStr(); triggerSync(shiftDate(t, -29), t, false); });
+        emptyRestoreBtn.addEventListener('click', handleCloudRestore);
+
+        chartTabs.forEach(tab => {
+            tab.addEventListener('click', () => {
+                chartTabs.forEach(t => t.classList.remove('active'));
+                tab.classList.add('active');
+                currentChartTab = tab.getAttribute('data-local-chart') || 'trend';
+                if (lastOverviewData) renderChart(lastOverviewData);
+            });
+        });
+
+        resetFilterBtn.addEventListener('click', () => {
+            schoolSelect.value = 'all';
+            versionSelect.value = 'all';
+            cardSelect.value = 'all';
+            searchInput.value = '';
+            currentPage = 1;
+            loadLocalDashboard();
+        });
+
+        [schoolSelect, versionSelect, cardSelect].forEach(sel => {
+            sel.addEventListener('change', () => {
+                currentPage = 1;
+                loadLocalDashboard();
+            });
+        });
+
+        searchInput.addEventListener('input', () => {
+            if (searchDebounceTimer) clearTimeout(searchDebounceTimer);
+            searchDebounceTimer = setTimeout(() => {
+                currentPage = 1;
+                resetFilterBtn.style.display = hasActiveDimFilter() ? 'inline-flex' : 'none';
+                loadLocalUsers();
+            }, 220);
+        });
+
+        sortBtn.addEventListener('click', () => {
+            if (sortBy === 'lastActive') {
+                sortBy = 'activeDays';
+                sortDir = 'desc';
+                sortText.textContent = '按区间活跃天数 ↓';
+            } else {
+                sortBy = 'lastActive';
+                sortDir = 'desc';
+                sortText.textContent = '按最后活跃时间 ↓';
+            }
+            currentPage = 1;
+            loadLocalUsers();
+        });
+
+        prevPageBtn.addEventListener('click', () => {
+            if (currentPage > 1) {
+                currentPage--;
+                loadLocalUsers();
+            }
+        });
+
+        nextPageBtn.addEventListener('click', () => {
+            const totalPages = Math.max(1, Math.ceil(lastTotalUsers / pageSize));
+            if (currentPage < totalPages) {
+                currentPage++;
+                loadLocalUsers();
+            }
+        });
+
+        window.addEventListener('resize', () => {
+            if (isLocalMode && mainChart && !mainChart.isDisposed()) mainChart.resize();
+        });
+
+        window.addEventListener('themeChanged', () => {
+            if (isLocalMode && lastOverviewData) renderChart(lastOverviewData);
+        });
+
+        let savedEnabled = false;
+        try {
+            savedEnabled = localStorage.getItem(STORAGE_MODE_KEY) === 'true';
+        } catch (_) { }
+        if (savedEnabled) {
+            enterLocalMode(true);
+        }
+    });
+})();

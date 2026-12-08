@@ -2,9 +2,10 @@
   "name": "train-report-web",
   "version": "1.0.0",
   "scripts": {
-    "dev": "npx -y serve .",
-    "serve": "npx -y serve .",
-    "start": "npx -y serve .",
+    "dev": "node server/index.js",
+    "serve": "node server/index.js",
+    "start": "node server/index.js",
+    "serve:static": "npx -y serve .",
     "build": "tsc",
     "watch": "tsc --watch"
   },
