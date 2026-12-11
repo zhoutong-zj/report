@@ -8,6 +8,35 @@ const DATA_DIR = path.resolve(__dirname, '..', 'data');
 const DB_PATH = path.join(DATA_DIR, 'dau.db');
 
 let db = null;
+let dataVersion = 0;
+let summaryCache = null;
+const OVERVIEW_CACHE_MAX = 64;
+const overviewCache = new Map();
+
+function invalidateCaches() {
+    dataVersion++;
+    summaryCache = null;
+    overviewCache.clear();
+}
+
+function getOverviewCache(key) {
+    if (!overviewCache.has(key)) return null;
+    const val = overviewCache.get(key);
+    // Refresh LRU order
+    overviewCache.delete(key);
+    overviewCache.set(key, val);
+    return val;
+}
+
+function setOverviewCache(key, val) {
+    if (overviewCache.has(key)) {
+        overviewCache.delete(key);
+    } else if (overviewCache.size >= OVERVIEW_CACHE_MAX) {
+        const oldestKey = overviewCache.keys().next().value;
+        if (oldestKey !== undefined) overviewCache.delete(oldestKey);
+    }
+    overviewCache.set(key, val);
+}
 
 function ensureDataDir() {
     if (!fs.existsSync(DATA_DIR)) {
@@ -38,6 +67,10 @@ function initSchema(database) {
     database.exec(`
         PRAGMA journal_mode = WAL;
         PRAGMA synchronous = NORMAL;
+        PRAGMA cache_size = -64000;
+        PRAGMA temp_store = MEMORY;
+        PRAGMA mmap_size = 268435456;
+        PRAGMA busy_timeout = 5000;
 
         CREATE TABLE IF NOT EXISTS user_daily_activity (
             stat_date TEXT NOT NULL,
@@ -70,6 +103,11 @@ function initSchema(database) {
         CREATE INDEX IF NOT EXISTS idx_uda_school_date ON user_daily_activity (school_id, stat_date);
         CREATE INDEX IF NOT EXISTS idx_uda_version_date ON user_daily_activity (app_version, stat_date);
         CREATE INDEX IF NOT EXISTS idx_uda_service_date ON user_daily_activity (service_name, stat_date);
+        CREATE INDEX IF NOT EXISTS idx_uda_date_school_login ON user_daily_activity (stat_date, school_id, login_name);
+        CREATE INDEX IF NOT EXISTS idx_uda_date_version_login ON user_daily_activity (stat_date, app_version, login_name);
+        CREATE INDEX IF NOT EXISTS idx_uda_date_service_login ON user_daily_activity (stat_date, service_name, login_name);
+        CREATE INDEX IF NOT EXISTS idx_uda_school_date_login ON user_daily_activity (school_id, stat_date, login_name);
+        CREATE INDEX IF NOT EXISTS idx_uda_date_last_active ON user_daily_activity (stat_date, last_active_at DESC);
 
         CREATE TABLE IF NOT EXISTS users (
             login_name TEXT PRIMARY KEY,
@@ -114,6 +152,7 @@ function getDb() {
 }
 
 function closeDb() {
+    invalidateCaches();
     if (db) {
         try {
             db.exec('PRAGMA wal_checkpoint(TRUNCATE);');
@@ -145,6 +184,7 @@ function setSyncState(statDate, status, fileCount) {
             file_count = excluded.file_count,
             last_sync_at = excluded.last_sync_at
     `).run(statDate, status, fileCount, new Date().toISOString());
+    summaryCache = null;
 }
 
 /**
@@ -267,6 +307,7 @@ function upsertDailyRecords(records) {
             );
         }
         database.exec('COMMIT');
+        invalidateCaches();
     } catch (err) {
         try { database.exec('ROLLBACK'); } catch (_) { }
         throw err;
@@ -274,16 +315,21 @@ function upsertDailyRecords(records) {
 }
 
 function getDbSummary() {
+    if (summaryCache) {
+        return summaryCache;
+    }
     const database = getDb();
-    const row = database.prepare(`
+    // Avoid full-table COUNT(DISTINCT login_name): use users PK count + PK B-tree endpoints
+    const countRow = database.prepare(`
         SELECT
             COUNT(*) AS totalRecords,
-            COUNT(DISTINCT login_name) AS uniqueUsers,
-            COUNT(DISTINCT stat_date) AS activeDays,
             MIN(stat_date) AS minDate,
             MAX(stat_date) AS maxDate
         FROM user_daily_activity
     `).get();
+
+    const userRow = database.prepare(`SELECT COUNT(*) AS uniqueUsers FROM users`).get();
+    const activeDaysRow = database.prepare(`SELECT COUNT(DISTINCT stat_date) AS activeDays FROM user_daily_activity`).get();
 
     const syncRow = database.prepare(`
         SELECT
@@ -299,17 +345,18 @@ function getDbSummary() {
         }
     } catch (_) { }
 
-    return {
+    summaryCache = {
         dbPath: DB_PATH,
         fileSizeBytes,
-        totalRecords: row ? Number(row.totalRecords || 0) : 0,
-        uniqueUsers: row ? Number(row.uniqueUsers || 0) : 0,
-        activeDays: row ? Number(row.activeDays || 0) : 0,
-        minDate: row ? row.minDate : null,
-        maxDate: row ? row.maxDate : null,
+        totalRecords: countRow ? Number(countRow.totalRecords || 0) : 0,
+        uniqueUsers: userRow ? Number(userRow.uniqueUsers || 0) : 0,
+        activeDays: activeDaysRow ? Number(activeDaysRow.activeDays || 0) : 0,
+        minDate: countRow ? countRow.minDate : null,
+        maxDate: countRow ? countRow.maxDate : null,
         syncedDays: syncRow ? Number(syncRow.syncedDays || 0) : 0,
         lastSyncAt: syncRow ? syncRow.lastSyncAt : null
     };
+    return summaryCache;
 }
 
 function buildFilterClause(filters, tableAlias = 'a') {
@@ -398,42 +445,45 @@ function queryOverview({
     version = 'all',
     serviceName = 'all'
 }) {
+    const cacheKey = `${dataVersion}|${mode}|${startDate}|${endDate}|${trendStartDate || ''}|${trendEndDate || ''}|${prevStartDate || ''}|${prevEndDate || ''}|${schoolId}|${version}|${serviceName}`;
+    const cached = getOverviewCache(cacheKey);
+    if (cached) {
+        return cached;
+    }
+
     const database = getDb();
     const filters = { startDate, endDate, schoolId, version, serviceName };
     const { whereSql, params } = buildFilterClause(filters, 'a');
+    const isSingleDay = Boolean(startDate && endDate && startDate === endDate);
+    const hasDimFilter = (schoolId && schoolId !== 'all') || (version && version !== 'all') || (serviceName && serviceName !== 'all');
+    // Since PRIMARY KEY is (stat_date, login_name), login_name is already unique within any single stat_date
+    const userCountExpr = isSingleDay ? 'COUNT(*)' : 'COUNT(DISTINCT a.login_name)';
 
     // 1. Core KPIs for the focused period [startDate, endDate]
     const kpiRow = database.prepare(`
         SELECT
-            COUNT(DISTINCT a.login_name) AS activeUsers,
+            ${userCountExpr} AS activeUsers,
             COUNT(*) AS totalCheckins,
             COUNT(DISTINCT CASE WHEN a.school_id IS NOT NULL AND a.school_id != '-' THEN a.school_id ELSE a.school_name END) AS schoolCount,
-            COUNT(DISTINCT a.stat_date) AS coveredDays
+            ${isSingleDay ? 'CASE WHEN COUNT(*) > 0 THEN 1 ELSE 0 END' : 'COUNT(DISTINCT a.stat_date)'} AS coveredDays
         FROM user_daily_activity a
         ${whereSql}
     `).get(...params);
 
+    const activeUsersVal = Number(kpiRow ? kpiRow.activeUsers : 0);
+
     // New users whose first_active_date falls in [startDate, endDate]
     const newUsersRow = database.prepare(`
-        SELECT COUNT(DISTINCT a.login_name) AS newUsers
+        SELECT ${userCountExpr} AS newUsers
         FROM user_daily_activity a
         INNER JOIN users u ON u.login_name = a.login_name
         ${whereSql ? `${whereSql} AND` : 'WHERE'} u.first_active_date BETWEEN ? AND ?
     `).get(...params, startDate, endDate);
 
-    // Peak single day inside [startDate, endDate]
-    const peakRow = database.prepare(`
-        SELECT a.stat_date AS peakDate, COUNT(DISTINCT a.login_name) AS peakUsers
-        FROM user_daily_activity a
-        ${whereSql}
-        GROUP BY a.stat_date
-        ORDER BY peakUsers DESC, a.stat_date DESC
-        LIMIT 1
-    `).get(...params);
-
     // Previous comparable period active users for period-over-period comparison
     let prevActiveUsers = null;
     if (prevStartDate && prevEndDate) {
+        const prevIsSingleDay = prevStartDate === prevEndDate;
         const prevClause = buildFilterClause({
             startDate: prevStartDate,
             endDate: prevEndDate,
@@ -442,7 +492,7 @@ function queryOverview({
             serviceName
         }, 'a');
         const prevRow = database.prepare(`
-            SELECT COUNT(DISTINCT a.login_name) AS cnt
+            SELECT ${prevIsSingleDay ? 'COUNT(*)' : 'COUNT(DISTINCT a.login_name)'} AS cnt
             FROM user_daily_activity a
             ${prevClause.whereSql}
         `).get(...prevClause.params);
@@ -458,23 +508,30 @@ function queryOverview({
     const dimClause = buildFilterClause(dimFilters, 'a');
     const extraDimAnd = dimClause.whereSql ? `AND ${dimClause.whereSql.replace(/^WHERE\s+/, '')}` : '';
 
-    const anchorDau = database.prepare(`
-        SELECT COUNT(DISTINCT a.login_name) AS cnt
-        FROM user_daily_activity a
-        WHERE a.stat_date = ? ${extraDimAnd}
-    `).get(anchorDate, ...dimClause.params);
+    // Reuse activeUsersVal whenever the focused period matches an anchor window exactly
+    const dauVal = (isSingleDay && endDate === anchorDate)
+        ? activeUsersVal
+        : Number((database.prepare(`
+            SELECT COUNT(*) AS cnt
+            FROM user_daily_activity a
+            WHERE a.stat_date = ? ${extraDimAnd}
+        `).get(anchorDate, ...dimClause.params) || {}).cnt || 0);
 
-    const anchorWau = database.prepare(`
-        SELECT COUNT(DISTINCT a.login_name) AS cnt
-        FROM user_daily_activity a
-        WHERE a.stat_date BETWEEN ? AND ? ${extraDimAnd}
-    `).get(wauStart, anchorDate, ...dimClause.params);
+    const wauVal = (startDate === wauStart && endDate === anchorDate)
+        ? activeUsersVal
+        : Number((database.prepare(`
+            SELECT COUNT(DISTINCT a.login_name) AS cnt
+            FROM user_daily_activity a
+            WHERE a.stat_date BETWEEN ? AND ? ${extraDimAnd}
+        `).get(wauStart, anchorDate, ...dimClause.params) || {}).cnt || 0);
 
-    const anchorMau = database.prepare(`
-        SELECT COUNT(DISTINCT a.login_name) AS cnt
-        FROM user_daily_activity a
-        WHERE a.stat_date BETWEEN ? AND ? ${extraDimAnd}
-    `).get(mauStart, anchorDate, ...dimClause.params);
+    const mauVal = (startDate === mauStart && endDate === anchorDate)
+        ? activeUsersVal
+        : Number((database.prepare(`
+            SELECT COUNT(DISTINCT a.login_name) AS cnt
+            FROM user_daily_activity a
+            WHERE a.stat_date BETWEEN ? AND ? ${extraDimAnd}
+        `).get(mauStart, anchorDate, ...dimClause.params) || {}).cnt || 0);
 
     // 3. Trend series over [trendStartDate || startDate, trendEndDate || endDate]
     const tStart = trendStartDate || startDate;
@@ -546,25 +603,52 @@ function queryOverview({
             };
         });
     } else {
+        // Grouped by stat_date: PRIMARY KEY (stat_date, login_name) guarantees COUNT(*) === COUNT(DISTINCT login_name)
         const rows = database.prepare(`
             SELECT
                 a.stat_date AS bucket,
-                COUNT(DISTINCT a.login_name) AS activeUsers,
-                COUNT(*) AS checkins
+                COUNT(*) AS activeUsers
             FROM user_daily_activity a
             ${trendClause.whereSql}
             GROUP BY a.stat_date
             ORDER BY a.stat_date ASC
         `).all(...trendClause.params);
-        trend = rows.map(r => ({
-            bucket: r.bucket,
-            label: r.bucket,
-            shortLabel: r.bucket.slice(5).replace('-', '/'),
-            startDate: r.bucket,
-            endDate: r.bucket,
-            activeUsers: Number(r.activeUsers || 0),
-            checkins: Number(r.checkins || 0)
-        }));
+        trend = rows.map(r => {
+            const cnt = Number(r.activeUsers || 0);
+            return {
+                bucket: r.bucket,
+                label: r.bucket,
+                shortLabel: r.bucket.slice(5).replace('-', '/'),
+                startDate: r.bucket,
+                endDate: r.bucket,
+                activeUsers: cnt,
+                checkins: cnt
+            };
+        });
+    }
+
+    // Peak single day inside [startDate, endDate]
+    let peakRow = null;
+    if (isSingleDay) {
+        peakRow = activeUsersVal > 0 ? { peakDate: startDate, peakUsers: activeUsersVal } : null;
+    } else if (mode !== 'wau' && mode !== 'mau' && tStart <= startDate && tEnd >= endDate) {
+        // Compute peak directly from daily trend without re-scanning the DB
+        for (const pt of trend) {
+            if (pt.bucket >= startDate && pt.bucket <= endDate) {
+                if (!peakRow || pt.activeUsers > peakRow.peakUsers || (pt.activeUsers === peakRow.peakUsers && pt.bucket > peakRow.peakDate)) {
+                    peakRow = { peakDate: pt.bucket, peakUsers: pt.activeUsers };
+                }
+            }
+        }
+    } else {
+        peakRow = database.prepare(`
+            SELECT a.stat_date AS peakDate, COUNT(*) AS peakUsers
+            FROM user_daily_activity a
+            ${whereSql}
+            GROUP BY a.stat_date
+            ORDER BY peakUsers DESC, a.stat_date DESC
+            LIMIT 1
+        `).get(...params);
     }
 
     // 4. School breakdown (deduplicated active users in range)
@@ -572,7 +656,7 @@ function queryOverview({
         SELECT
             COALESCE(NULLIF(a.school_id, '-'), a.school_name, '未知学校') AS schoolId,
             COALESCE(NULLIF(a.school_name, '-'), NULLIF(a.school_id, '-'), '未知学校') AS schoolName,
-            COUNT(DISTINCT a.login_name) AS activeUsers,
+            ${userCountExpr} AS activeUsers,
             COUNT(*) AS checkins
         FROM user_daily_activity a
         ${whereSql}
@@ -584,7 +668,7 @@ function queryOverview({
     const versionRows = database.prepare(`
         SELECT
             COALESCE(NULLIF(a.app_version, ''), '-') AS appVersion,
-            COUNT(DISTINCT a.login_name) AS activeUsers
+            ${userCountExpr} AS activeUsers
         FROM user_daily_activity a
         ${whereSql}
         GROUP BY COALESCE(NULLIF(a.app_version, ''), '-')
@@ -595,7 +679,7 @@ function queryOverview({
     const cardRows = database.prepare(`
         SELECT
             COALESCE(NULLIF(a.service_name, ''), '-') AS serviceName,
-            COUNT(DISTINCT a.login_name) AS activeUsers
+            ${userCountExpr} AS activeUsers
         FROM user_daily_activity a
         ${whereSql}
         GROUP BY COALESCE(NULLIF(a.service_name, ''), '-')
@@ -603,67 +687,89 @@ function queryOverview({
     `).all(...params);
 
     // 7. Active frequency distribution (how many days each user was active in the range)
-    const freqRows = database.prepare(`
+    let freqRows;
+    if (isSingleDay) {
+        freqRows = activeUsersVal > 0 ? [{ bucket: '1天', userCount: activeUsersVal }] : [];
+    } else {
+        // Grouped by login_name: PRIMARY KEY (stat_date, login_name) guarantees COUNT(*) === COUNT(DISTINCT stat_date)
+        freqRows = database.prepare(`
+            SELECT
+                CASE
+                    WHEN days = 1 THEN '1天'
+                    WHEN days BETWEEN 2 AND 3 THEN '2-3天'
+                    WHEN days BETWEEN 4 AND 7 THEN '4-7天'
+                    WHEN days BETWEEN 8 AND 14 THEN '8-14天'
+                    ELSE '15天+'
+                END AS bucket,
+                CASE
+                    WHEN days = 1 THEN 1
+                    WHEN days BETWEEN 2 AND 3 THEN 2
+                    WHEN days BETWEEN 4 AND 7 THEN 3
+                    WHEN days BETWEEN 8 AND 14 THEN 4
+                    ELSE 5
+                END AS sortOrder,
+                COUNT(*) AS userCount
+            FROM (
+                SELECT a.login_name, COUNT(*) AS days
+                FROM user_daily_activity a
+                ${whereSql}
+                GROUP BY a.login_name
+            ) t
+            GROUP BY bucket, sortOrder
+            ORDER BY sortOrder ASC
+        `).all(...params);
+    }
+
+    // 7b. Intraday 24h half-hour timeline distribution (48 slots: 00:00 ~ 23:30)
+    const timelineRows = database.prepare(`
         SELECT
-            CASE
-                WHEN days = 1 THEN '1天'
-                WHEN days BETWEEN 2 AND 3 THEN '2-3天'
-                WHEN days BETWEEN 4 AND 7 THEN '4-7天'
-                WHEN days BETWEEN 8 AND 14 THEN '8-14天'
-                ELSE '15天+'
-            END AS bucket,
-            CASE
-                WHEN days = 1 THEN 1
-                WHEN days BETWEEN 2 AND 3 THEN 2
-                WHEN days BETWEEN 4 AND 7 THEN 3
-                WHEN days BETWEEN 8 AND 14 THEN 4
-                ELSE 5
-            END AS sortOrder,
-            COUNT(*) AS userCount
-        FROM (
-            SELECT a.login_name, COUNT(DISTINCT a.stat_date) AS days
-            FROM user_daily_activity a
-            ${whereSql}
-            GROUP BY a.login_name
-        ) t
-        GROUP BY bucket, sortOrder
-        ORDER BY sortOrder ASC
+            a.time_slot AS timeSlot,
+            ${userCountExpr} AS activeUsers
+        FROM user_daily_activity a
+        ${whereSql ? `${whereSql} AND` : 'WHERE'} a.time_slot >= 0 AND a.time_slot < 48
+        GROUP BY a.time_slot
+        ORDER BY a.time_slot ASC
     `).all(...params);
 
-    // 8. Filter options across the full date range (without dimension filters so dropdowns stay populated)
-    const rangeClause = buildFilterClause({ startDate, endDate }, 'a');
-    const optSchools = database.prepare(`
-        SELECT
-            COALESCE(NULLIF(a.school_id, '-'), a.school_name, '未知学校') AS schoolId,
-            COALESCE(NULLIF(a.school_name, '-'), NULLIF(a.school_id, '-'), '未知学校') AS schoolName,
-            COUNT(DISTINCT a.login_name) AS activeUsers
-        FROM user_daily_activity a
-        ${rangeClause.whereSql}
-        GROUP BY COALESCE(NULLIF(a.school_id, '-'), a.school_name, '未知学校')
-        ORDER BY activeUsers DESC
-    `).all(...rangeClause.params);
+    // 8. Filter options across the full date range (reuse breakdowns directly when no dimension filter is active!)
+    let optSchools = schoolRows;
+    let optVersions = versionRows;
+    let optCards = cardRows;
 
-    const optVersions = database.prepare(`
-        SELECT
-            COALESCE(NULLIF(a.app_version, ''), '-') AS appVersion,
-            COUNT(DISTINCT a.login_name) AS activeUsers
-        FROM user_daily_activity a
-        ${rangeClause.whereSql}
-        GROUP BY COALESCE(NULLIF(a.app_version, ''), '-')
-        ORDER BY activeUsers DESC
-    `).all(...rangeClause.params);
+    if (hasDimFilter) {
+        const rangeClause = buildFilterClause({ startDate, endDate }, 'a');
+        optSchools = database.prepare(`
+            SELECT
+                COALESCE(NULLIF(a.school_id, '-'), a.school_name, '未知学校') AS schoolId,
+                COALESCE(NULLIF(a.school_name, '-'), NULLIF(a.school_id, '-'), '未知学校') AS schoolName,
+                ${userCountExpr} AS activeUsers
+            FROM user_daily_activity a
+            ${rangeClause.whereSql}
+            GROUP BY COALESCE(NULLIF(a.school_id, '-'), a.school_name, '未知学校')
+            ORDER BY activeUsers DESC
+        `).all(...rangeClause.params);
 
-    const optCards = database.prepare(`
-        SELECT
-            COALESCE(NULLIF(a.service_name, ''), '-') AS serviceName,
-            COUNT(DISTINCT a.login_name) AS activeUsers
-        FROM user_daily_activity a
-        ${rangeClause.whereSql}
-        GROUP BY COALESCE(NULLIF(a.service_name, ''), '-')
-        ORDER BY activeUsers DESC
-    `).all(...rangeClause.params);
+        optVersions = database.prepare(`
+            SELECT
+                COALESCE(NULLIF(a.app_version, ''), '-') AS appVersion,
+                ${userCountExpr} AS activeUsers
+            FROM user_daily_activity a
+            ${rangeClause.whereSql}
+            GROUP BY COALESCE(NULLIF(a.app_version, ''), '-')
+            ORDER BY activeUsers DESC
+        `).all(...rangeClause.params);
 
-    const activeUsersVal = Number(kpiRow ? kpiRow.activeUsers : 0);
+        optCards = database.prepare(`
+            SELECT
+                COALESCE(NULLIF(a.service_name, ''), '-') AS serviceName,
+                ${userCountExpr} AS activeUsers
+            FROM user_daily_activity a
+            ${rangeClause.whereSql}
+            GROUP BY COALESCE(NULLIF(a.service_name, ''), '-')
+            ORDER BY activeUsers DESC
+        `).all(...rangeClause.params);
+    }
+
     const totalCheckinsVal = Number(kpiRow ? kpiRow.totalCheckins : 0);
     const coveredDaysVal = Number(kpiRow ? kpiRow.coveredDays : 0);
     const newUsersVal = Number(newUsersRow ? newUsersRow.newUsers : 0);
@@ -680,12 +786,9 @@ function queryOverview({
         }
     }
 
-    const dauVal = Number(anchorDau ? anchorDau.cnt : 0);
-    const wauVal = Number(anchorWau ? anchorWau.cnt : 0);
-    const mauVal = Number(anchorMau ? anchorMau.cnt : 0);
     const stickiness = mauVal > 0 ? Number(((dauVal / mauVal) * 100).toFixed(1)) : 0;
 
-    return {
+    const result = {
         mode,
         startDate,
         endDate,
@@ -728,6 +831,10 @@ function queryOverview({
             bucket: r.bucket,
             userCount: Number(r.userCount || 0)
         })),
+        timelineBreakdown: timelineRows.map(r => ({
+            timeSlot: Number(r.timeSlot),
+            activeUsers: Number(r.activeUsers || 0)
+        })),
         filterOptions: {
             schools: optSchools.map(r => ({
                 schoolId: r.schoolId,
@@ -744,6 +851,9 @@ function queryOverview({
             }))
         }
     };
+
+    setOverviewCache(cacheKey, result);
+    return result;
 }
 
 function queryUsers({
@@ -752,6 +862,7 @@ function queryUsers({
     schoolId = 'all',
     version = 'all',
     serviceName = 'all',
+    timeSlot = null,
     search = '',
     sortBy = 'lastActive',
     sortDir = 'desc',
@@ -763,6 +874,13 @@ function queryUsers({
 
     const extraClauses = [];
     const extraParams = [];
+    if (timeSlot !== null && timeSlot !== '' && timeSlot !== undefined) {
+        const slotNum = Number(timeSlot);
+        if (!isNaN(slotNum) && slotNum >= 0 && slotNum < 48) {
+            extraClauses.push('a.time_slot = ?');
+            extraParams.push(slotNum);
+        }
+    }
     const q = String(search || '').trim();
     if (q) {
         const like = `%${q}%`;
@@ -785,8 +903,9 @@ function queryUsers({
         : (extraClauses.length ? `WHERE ${extraClauses.join(' AND ')}` : '');
     const allParams = [...params, ...extraParams];
 
+    const isSingleDay = Boolean(startDate && endDate && startDate === endDate);
     const totalRow = database.prepare(`
-        SELECT COUNT(DISTINCT a.login_name) AS total
+        SELECT ${isSingleDay ? 'COUNT(*)' : 'COUNT(DISTINCT a.login_name)'} AS total
         FROM user_daily_activity a
         ${fullWhere}
     `).get(...allParams);
@@ -801,10 +920,11 @@ function queryUsers({
     const safeOffset = Math.max(Number(offset) || 0, 0);
 
     // Aggregate per user across the date range, taking latest date's attributes
+    // Note: PRIMARY KEY (stat_date, login_name) guarantees COUNT(*) === COUNT(DISTINCT a.stat_date) when grouped by login_name
     const rows = database.prepare(`
         SELECT
             a.login_name AS loginName,
-            COUNT(DISTINCT a.stat_date) AS activeDays,
+            COUNT(*) AS activeDays,
             MIN(a.stat_date) AS rangeFirstDate,
             MAX(a.stat_date) AS rangeLastDate,
             MAX(a.last_active_at) AS lastActiveAt,

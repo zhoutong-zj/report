@@ -11,6 +11,8 @@
         const pageTitleEl = document.getElementById('dauPageTitle');
         const pageSubtitleEl = document.getElementById('dauPageSubtitle');
         const localBadgeEl = document.getElementById('localModeActiveBadge');
+        const localHeaderMetaRow = document.getElementById('localHeaderMetaRow');
+        const localHeaderSyncActions = document.getElementById('localHeaderSyncActions');
         const legacyDateInput = document.getElementById('dauDateInput');
 
         if (!toggleEl || !legacyContainer || !localContainer) return;
@@ -30,6 +32,7 @@
         const queryBtn = document.getElementById('localQueryBtn');
         const scopeBadgeEl = document.getElementById('localScopeBadge');
 
+        const localRefreshBtn = document.getElementById('localRefreshBtn');
         const syncTodayBtn = document.getElementById('localSyncTodayBtn');
         const syncHistoryBtn = document.getElementById('localSyncHistoryBtn');
         const syncHistoryMenu = document.getElementById('localSyncHistoryMenu');
@@ -82,6 +85,18 @@
         const pageInfo = document.getElementById('localPageInfo');
         const toastEl = document.getElementById('dauToast');
 
+        // Local Server Guide Modal DOM
+        const guideModal = document.getElementById('localServerGuideModal');
+        const guideReasonEl = document.getElementById('localGuideReason');
+        const guideFullCmdEl = document.getElementById('localGuideFullCmd');
+        const guideShortCmdEl = document.getElementById('localGuideShortCmd');
+        const guideUrlEl = document.getElementById('localGuideUrl');
+        const guideOpenLink = document.getElementById('localGuideOpenLink');
+        const guideCloseX = document.getElementById('localGuideCloseX');
+        const guideCloseBtn = document.getElementById('localGuideCloseBtn');
+        const guideCopyAllBtn = document.getElementById('localGuideCopyAllBtn');
+        const guideRetryBtn = document.getElementById('localGuideRetryBtn');
+
         // State
         let isLocalMode = false;
         let currentPeriodMode = 'dau'; // 'dau' | 'wau' | 'mau' | 'custom'
@@ -98,7 +113,8 @@
             daysCount: 1
         };
 
-        let currentChartTab = 'trend'; // 'trend' | 'school' | 'freq'
+        let currentChartTab = 'school'; // 'school' | 'timeline' | 'trend' | 'freq'
+        let selectedTimeSlot = null; // null | 0..47
         let sortBy = 'lastActive'; // 'lastActive' | 'activeDays'
         let sortDir = 'desc';
         let currentPage = 1;
@@ -107,9 +123,12 @@
         let lastOverviewData = null;
         let mainChart = null;
         let syncPollTimer = null;
+        let autoSyncTimer = null;
+        let currentSyncSilent = false;
         let searchDebounceTimer = null;
         let savedLegacySubtitle = '';
         let toastTimer = null;
+        const AUTO_SYNC_INTERVAL_MS = 10 * 60 * 1000; // 每 10 分钟自动增量同步当天数据
 
         // ==========================================
         // Date & Period Calculation Helpers
@@ -169,6 +188,19 @@
 
         function formatShortMD(dateStr) {
             return String(dateStr || '').slice(5).replace('-', '/');
+        }
+
+        function formatTimeSlotRange(slotIndex) {
+            if (slotIndex === null || slotIndex === undefined || isNaN(slotIndex)) return '';
+            const idx = Math.max(0, Math.min(47, Number(slotIndex)));
+            const startHour = Math.floor(idx / 2);
+            const startMin = (idx % 2) * 30;
+            const endSlot = idx + 1;
+            const endHour = Math.floor(endSlot / 2);
+            const endMin = (endSlot % 2) * 30;
+            const startText = `${String(startHour).padStart(2, '0')}:${String(startMin).padStart(2, '0')}`;
+            const endText = endHour >= 24 ? '24:00' : `${String(endHour).padStart(2, '0')}:${String(endMin).padStart(2, '0')}`;
+            return `${startText} - ${endText}`;
         }
 
         function showToast(msg) {
@@ -498,6 +530,50 @@
             loadLocalDashboard();
         }
 
+        async function copyTextSafe(text) {
+            const val = String(text || '');
+            if (!val) return false;
+            try {
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    await navigator.clipboard.writeText(val);
+                    return true;
+                }
+            } catch (_) { }
+            try {
+                const ta = document.createElement('textarea');
+                ta.value = val;
+                ta.style.position = 'fixed';
+                ta.style.opacity = '0';
+                document.body.appendChild(ta);
+                ta.select();
+                const ok = document.execCommand('copy');
+                document.body.removeChild(ta);
+                return ok;
+            } catch (_) {
+                return false;
+            }
+        }
+
+        function openServerGuideModal(reason) {
+            if (!guideModal) {
+                showToast(reason || '未检测到本地 SQLite 服务，请先运行 npm run dev');
+                return;
+            }
+            if (guideReasonEl) {
+                guideReasonEl.textContent = reason || '未检测到本地 SQLite 服务，请先在终端启动服务后再开启';
+            }
+            const targetUrl = (window.location.protocol === 'http:' || window.location.protocol === 'https:')
+                ? `${window.location.origin}/src/pages/Home/dauDetail/dauDetail.html`
+                : 'http://localhost:3000';
+            if (guideUrlEl) guideUrlEl.textContent = targetUrl;
+            if (guideOpenLink) guideOpenLink.href = targetUrl;
+            guideModal.style.display = 'flex';
+        }
+
+        function closeServerGuideModal() {
+            if (guideModal) guideModal.style.display = 'none';
+        }
+
         // ==========================================
         // Mode Entry / Exit
         // ==========================================
@@ -506,9 +582,10 @@
             if (!health.ok) {
                 toggleEl.checked = false;
                 try { localStorage.setItem(STORAGE_MODE_KEY, 'false'); } catch (_) { }
-                if (!fromInit) showToast(health.reason);
+                if (!fromInit) openServerGuideModal(health.reason);
                 return;
             }
+            closeServerGuideModal();
 
             isLocalMode = true;
             toggleEl.checked = true;
@@ -519,6 +596,9 @@
             }
             if (pageTitleEl) pageTitleEl.textContent = '活跃分析 (日活 / 周活 / 月活)';
             if (localBadgeEl) localBadgeEl.style.display = 'inline-flex';
+            if (pageSubtitleEl) pageSubtitleEl.style.display = 'none';
+            if (localHeaderMetaRow) localHeaderMetaRow.style.display = 'flex';
+            if (localHeaderSyncActions) localHeaderSyncActions.style.display = 'flex';
             if (legacyDateFilter) legacyDateFilter.style.display = 'none';
             legacyContainer.style.display = 'none';
             localContainer.style.display = 'flex';
@@ -528,8 +608,12 @@
             }
 
             updateDbMeta(health.data.dbSummary);
-            await refreshSyncStatus();
+            const syncStatus = await refreshSyncStatus();
             await loadLocalDashboard();
+
+            // 进入日活页 / 刷新页面 / 开启本地模式时，自动静默触发一次当天增量同步（并补齐近期断档天数）
+            triggerAutoIncrementalSync(health.data.dbSummary, syncStatus && syncStatus.job);
+            startAutoSyncSchedule();
         }
 
         function exitLocalMode() {
@@ -541,10 +625,17 @@
                 clearInterval(syncPollTimer);
                 syncPollTimer = null;
             }
-            if (pageTitleEl) pageTitleEl.textContent = '单日日活详细数据列表';
-            if (pageSubtitleEl && savedLegacySubtitle) {
-                pageSubtitleEl.textContent = savedLegacySubtitle;
+            if (autoSyncTimer) {
+                clearInterval(autoSyncTimer);
+                autoSyncTimer = null;
             }
+            if (pageTitleEl) pageTitleEl.textContent = '单日日活详细数据列表';
+            if (pageSubtitleEl) {
+                pageSubtitleEl.style.display = '';
+                if (savedLegacySubtitle) pageSubtitleEl.textContent = savedLegacySubtitle;
+            }
+            if (localHeaderMetaRow) localHeaderMetaRow.style.display = 'none';
+            if (localHeaderSyncActions) localHeaderSyncActions.style.display = 'none';
             if (localBadgeEl) localBadgeEl.style.display = 'none';
             if (legacyDateFilter) legacyDateFilter.style.display = 'flex';
             localContainer.style.display = 'none';
@@ -559,7 +650,7 @@
                 return;
             }
             const rangeText = summary.minDate && summary.maxDate ? `${summary.minDate} ~ ${summary.maxDate}` : '-';
-            dbMetaText.textContent = `本地库已同步 ${summary.activeDays} 天 (${rangeText}) · ${summary.uniqueUsers} 位独立用户 · ${summary.totalRecords} 条记录 · ${formatBytes(summary.fileSizeBytes)}`;
+            dbMetaText.textContent = `本地库 ${summary.activeDays} 天 (${rangeText}) · ${summary.uniqueUsers} 用户 · ${summary.totalRecords} 条 · ${formatBytes(summary.fileSizeBytes)} · 每10分钟自动增量同步`;
         }
 
         function updateFilterDropdowns(options) {
@@ -593,7 +684,7 @@
         }
 
         function hasActiveDimFilter() {
-            return schoolSelect.value !== 'all' || versionSelect.value !== 'all' || cardSelect.value !== 'all' || (searchInput.value || '').trim() !== '';
+            return schoolSelect.value !== 'all' || versionSelect.value !== 'all' || cardSelect.value !== 'all' || selectedTimeSlot !== null || (searchInput.value || '').trim() !== '';
         }
 
         // ==========================================
@@ -631,10 +722,6 @@
                 renderKpis(json.data);
                 updateFilterDropdowns(json.data.filterOptions);
                 renderChart(json.data);
-
-                if (pageSubtitleEl) {
-                    pageSubtitleEl.textContent = `${currentRange.title} · 去重活跃 ${json.data.kpis.activeUsers} 人 · 覆盖 ${json.data.kpis.schoolCount} 所学校`;
-                }
 
                 resetFilterBtn.style.display = hasActiveDimFilter() ? 'inline-flex' : 'none';
                 await loadLocalUsers();
@@ -913,6 +1000,110 @@
                     currentPage = 1;
                     loadLocalDashboard();
                 });
+            } else if (currentChartTab === 'timeline') {
+                const rawSlots = data.timelineBreakdown || [];
+                const counts = new Array(48).fill(0);
+                rawSlots.forEach(item => {
+                    if (item.timeSlot >= 0 && item.timeSlot < 48) {
+                        counts[item.timeSlot] = Number(item.activeUsers || 0);
+                    }
+                });
+
+                let peakSlot = 0;
+                let peakCount = 0;
+                counts.forEach((cnt, idx) => {
+                    if (cnt > peakCount) {
+                        peakCount = cnt;
+                        peakSlot = idx;
+                    }
+                });
+
+                const slotLabels = Array.from({ length: 48 }, (_, i) => {
+                    const h = Math.floor(i / 2);
+                    const m = (i % 2) * 30;
+                    return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+                });
+
+                const peakInfo = peakCount > 0 ? `峰值时段 ${formatTimeSlotRange(peakSlot)} (${peakCount} 人)` : '暂无活跃数据';
+                const slotFilterHint = selectedTimeSlot !== null ? ` · 已筛选时段 ${formatTimeSlotRange(selectedTimeSlot)}` : ' · 点击数据点可筛选时段';
+                chartSubtitle.textContent = `${currentRange.title} · 24h 分时段活跃趋势 (${peakInfo}${slotFilterHint})`;
+
+                option = {
+                    backgroundColor: 'transparent',
+                    tooltip: {
+                        trigger: 'axis',
+                        formatter: (params) => {
+                            const p = params && params[0];
+                            if (!p) return '';
+                            const slot = p.dataIndex;
+                            return `<strong>${formatTimeSlotRange(slot)}</strong><br/>去重活跃人数：<b>${p.value}</b> 人`;
+                        }
+                    },
+                    grid: { top: 40, left: 48, right: 24, bottom: 32 },
+                    xAxis: {
+                        type: 'category',
+                        boundaryGap: false,
+                        data: slotLabels,
+                        axisLabel: {
+                            color: colors.textColor || '#94a3b8',
+                            interval: 1,
+                            rotate: 35,
+                            fontSize: 11
+                        }
+                    },
+                    yAxis: {
+                        type: 'value',
+                        minInterval: 1,
+                        splitLine: { lineStyle: { color: colors.gridColor || 'rgba(148,163,184,0.15)' } },
+                        axisLabel: { color: colors.textColor || '#94a3b8', fontSize: 11 }
+                    },
+                    series: [{
+                        name: '时段活跃人数',
+                        type: 'line',
+                        smooth: 0.3,
+                        symbol: 'circle',
+                        symbolSize: (val, params) => (selectedTimeSlot === params.dataIndex ? 10 : (val > 0 ? 6 : 3)),
+                        lineStyle: { width: 2.5, color: '#8b5cf6' },
+                        areaStyle: {
+                            color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+                                { offset: 0, color: 'rgba(139, 92, 246, 0.35)' },
+                                { offset: 1, color: 'rgba(139, 92, 246, 0.02)' }
+                            ])
+                        },
+                        label: {
+                            show: true,
+                            position: 'top',
+                            formatter: (p) => (p.value > 0 ? `${p.value}` : ''),
+                            color: isDark ? '#c4b5fd' : '#7c3aed',
+                            fontSize: 10.5
+                        },
+                        markPoint: peakCount > 0 ? {
+                            symbolSize: 42,
+                            itemStyle: { color: '#f59e0b' },
+                            label: { color: '#ffffff', fontSize: 11, fontWeight: 'bold' },
+                            data: [{ name: '峰值', coord: [peakSlot, peakCount], value: peakCount }]
+                        } : undefined,
+                        data: counts.map((cnt, slot) => ({
+                            value: cnt,
+                            slot,
+                            itemStyle: selectedTimeSlot === slot
+                                ? { color: '#f59e0b', borderColor: '#ffffff', borderWidth: 2 }
+                                : { color: '#8b5cf6' }
+                        }))
+                    }]
+                };
+
+                mainChart.on('click', (params) => {
+                    const slot = (params && params.data && params.data.slot !== undefined)
+                        ? params.data.slot
+                        : (typeof params.dataIndex === 'number' ? params.dataIndex : null);
+                    if (slot === null || slot < 0 || slot >= 48) return;
+                    selectedTimeSlot = (selectedTimeSlot === slot) ? null : slot;
+                    currentPage = 1;
+                    resetFilterBtn.style.display = hasActiveDimFilter() ? 'inline-flex' : 'none';
+                    renderChart(data);
+                    loadLocalUsers();
+                });
             } else {
                 const freq = data.frequencyBreakdown || [];
                 chartSubtitle.textContent = `${currentRange.title} · 统计每个用户在本周期内分别活跃了多少天（衡量用户黏性）`;
@@ -974,6 +1165,9 @@
                 limit: String(pageSize),
                 offset: String(offset)
             });
+            if (selectedTimeSlot !== null) {
+                params.set('timeSlot', String(selectedTimeSlot));
+            }
 
             const resp = await fetch(`/api/metrics/users?${params.toString()}`, { cache: 'no-store' });
             const json = await resp.json();
@@ -984,7 +1178,8 @@
             const totalPages = Math.max(1, Math.ceil(total / pageSize));
             if (currentPage > totalPages) currentPage = totalPages;
 
-            tableSummary.textContent = `${currentRange.title} · 共 ${total} 位去重活跃用户（第 ${currentPage} / ${totalPages} 页）`;
+            const slotTag = selectedTimeSlot !== null ? ` · 时段 ${formatTimeSlotRange(selectedTimeSlot)}` : '';
+            tableSummary.textContent = `${currentRange.title}${slotTag} · 共 ${total} 位去重活跃用户（第 ${currentPage} / ${totalPages} 页）`;
             pageInfo.textContent = `${currentPage} / ${totalPages}`;
             prevPageBtn.disabled = currentPage <= 1;
             nextPageBtn.disabled = currentPage >= totalPages;
@@ -1036,28 +1231,64 @@
         // ==========================================
         // Sync & Cloud Backup / Restore
         // ==========================================
-        async function triggerSync(startDate, endDate, force = false) {
+        async function triggerSync(startDate, endDate, force = false, options = {}) {
+            const silent = Boolean(options.silent);
+            const source = options.source || 'manual';
             const ossConfig = getOssConfig();
             if (!ossConfig) {
-                showToast('请先前往「OSS 工具」配置 OSS 凭证');
-                return;
+                if (!silent) showToast('请先前往「OSS 工具」配置 OSS 凭证');
+                return false;
             }
             try {
                 const resp = await fetch('/api/sync', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ ossConfig, startDate, endDate, force })
+                    body: JSON.stringify({ ossConfig, startDate, endDate, force, source })
                 });
                 const json = await resp.json();
                 if (!json.ok) {
-                    showToast(json.error || '启动同步失败');
-                    return;
+                    if (!silent) showToast(json.error || '启动同步失败');
+                    return false;
                 }
-                showToast(json.alreadyRunning ? '当前已有同步任务在运行中...' : `开始同步 ${startDate} ~ ${endDate}...`);
+                currentSyncSilent = silent;
+                if (!silent) {
+                    showToast(json.alreadyRunning ? '当前已有同步任务在运行中...' : `开始同步 ${startDate} ~ ${endDate}...`);
+                }
                 startPollingSyncStatus();
+                return true;
             } catch (err) {
-                showToast('同步请求失败：' + err.message);
+                if (!silent) showToast('同步请求失败：' + err.message);
+                return false;
             }
+        }
+
+        function triggerAutoIncrementalSync(summary, currentJob) {
+            if (!isLocalMode) return;
+            if (currentJob && currentJob.running) return;
+            if (!getOssConfig()) return;
+            // 全新空库保留空状态引导，不强行自动拉取
+            if (!summary || !summary.totalRecords) return;
+
+            const today = getTodayStr();
+            let startDate = today;
+            // 若距上次同步有断档（如周末未打开），自动从 maxDate 补齐到今天（最多自动回溯 14 天）
+            if (summary.maxDate && summary.maxDate < today) {
+                const minAutoStart = shiftDate(today, -13);
+                startDate = summary.maxDate > minAutoStart ? summary.maxDate : minAutoStart;
+            }
+            triggerSync(startDate, today, false, { silent: true, source: 'auto-enter' });
+        }
+
+        function startAutoSyncSchedule() {
+            if (autoSyncTimer) clearInterval(autoSyncTimer);
+            autoSyncTimer = setInterval(async () => {
+                if (!isLocalMode) return;
+                if (!getOssConfig()) return;
+                const status = await refreshSyncStatus();
+                if (status && status.job && status.job.running) return;
+                const today = getTodayStr();
+                triggerSync(today, today, false, { silent: true, source: 'auto-10m' });
+            }, AUTO_SYNC_INTERVAL_MS);
         }
 
         function renderSyncProgress(job) {
@@ -1070,10 +1301,12 @@
                 syncProgressText.textContent = `${dayPart} · 天数 ${job.completedDays}/${job.totalDays} · 新增/更新 ${job.upsertedRecords} 条 · 跳过未变更 ${job.skippedFiles} 条`;
                 syncTodayBtn.disabled = true;
                 syncHistoryBtn.disabled = true;
+                if (localRefreshBtn) localRefreshBtn.disabled = true;
             } else {
                 syncProgressWrap.style.display = 'none';
                 syncTodayBtn.disabled = false;
                 syncHistoryBtn.disabled = false;
+                if (localRefreshBtn) localRefreshBtn.disabled = false;
             }
         }
 
@@ -1099,12 +1332,19 @@
                 if (!status.job.running) {
                     clearInterval(syncPollTimer);
                     syncPollTimer = null;
+                    const wasSilent = currentSyncSilent;
+                    currentSyncSilent = false;
                     if (status.job.error) {
                         showToast(`同步失败：${status.job.error}`);
-                    } else {
+                    } else if (!wasSilent) {
                         showToast(`同步完成：更新 ${status.job.upsertedRecords} 条，跳过未变更 ${status.job.skippedFiles} 条`);
+                    } else if (status.job.upsertedRecords > 0) {
+                        showToast(`已自动增量同步 ${status.job.upsertedRecords} 条最新数据`);
                     }
-                    await loadLocalDashboard();
+                    // 静默自动同步且无任何新增/变更数据时，不重复重绘图表，避免页面闪动刷新两次
+                    if (!wasSilent || (status.job.upsertedRecords || 0) > 0) {
+                        await loadLocalDashboard();
+                    }
                 }
             }, 800);
         }
@@ -1167,6 +1407,46 @@
             else exitLocalMode();
         });
 
+        // Local Server Guide Modal Events
+        if (guideCloseX) guideCloseX.addEventListener('click', closeServerGuideModal);
+        if (guideCloseBtn) guideCloseBtn.addEventListener('click', closeServerGuideModal);
+        if (guideModal) {
+            guideModal.addEventListener('click', (e) => {
+                if (e.target === guideModal) closeServerGuideModal();
+            });
+            guideModal.querySelectorAll('.local-guide-copy-btn').forEach(btn => {
+                btn.addEventListener('click', async () => {
+                    const targetId = btn.getAttribute('data-copy-target');
+                    const el = targetId ? document.getElementById(targetId) : null;
+                    const text = el ? el.textContent.trim() : '';
+                    const ok = await copyTextSafe(text);
+                    showToast(ok ? '已复制到剪贴板' : '复制失败，请手动选中复制');
+                });
+            });
+        }
+        if (guideCopyAllBtn) {
+            guideCopyAllBtn.addEventListener('click', async () => {
+                const lines = [
+                    `状态说明：${guideReasonEl ? guideReasonEl.textContent.trim() : ''}`,
+                    `一键启动命令：${guideFullCmdEl ? guideFullCmdEl.textContent.trim() : 'cd /Users/zt/zt/web/train-report-web && npm run dev'}`,
+                    `项目目录启动：${guideShortCmdEl ? guideShortCmdEl.textContent.trim() : 'npm run dev'}`,
+                    `本地访问地址：${guideUrlEl ? guideUrlEl.textContent.trim() : 'http://localhost:3000'}`
+                ];
+                const ok = await copyTextSafe(lines.join('\n'));
+                showToast(ok ? '已复制全部启动信息' : '复制失败，请手动选中复制');
+            });
+        }
+        if (guideRetryBtn) {
+            guideRetryBtn.addEventListener('click', () => {
+                enterLocalMode(false);
+            });
+        }
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && guideModal && guideModal.style.display === 'flex') {
+                closeServerGuideModal();
+            }
+        });
+
         periodTabs.forEach(tab => {
             tab.addEventListener('click', () => {
                 switchPeriodMode(tab.getAttribute('data-mode') || 'dau');
@@ -1227,9 +1507,19 @@
             loadLocalDashboard();
         });
 
+        if (localRefreshBtn) {
+            localRefreshBtn.addEventListener('click', async () => {
+                const today = getTodayStr();
+                const started = await triggerSync(today, today, false, { silent: false, source: 'refresh-btn' });
+                if (!started) {
+                    await loadLocalDashboard();
+                }
+            });
+        }
+
         syncTodayBtn.addEventListener('click', () => {
             const today = getTodayStr();
-            triggerSync(today, today, false);
+            triggerSync(today, today, false, { silent: false, source: 'manual' });
         });
 
         function closeAllDropdowns() {
@@ -1282,7 +1572,7 @@
             tab.addEventListener('click', () => {
                 chartTabs.forEach(t => t.classList.remove('active'));
                 tab.classList.add('active');
-                currentChartTab = tab.getAttribute('data-local-chart') || 'trend';
+                currentChartTab = tab.getAttribute('data-local-chart') || 'school';
                 if (lastOverviewData) renderChart(lastOverviewData);
             });
         });
@@ -1291,6 +1581,7 @@
             schoolSelect.value = 'all';
             versionSelect.value = 'all';
             cardSelect.value = 'all';
+            selectedTimeSlot = null;
             searchInput.value = '';
             currentPage = 1;
             loadLocalDashboard();

@@ -11,7 +11,7 @@
     <link rel="shortcut icon" href="../../../assets/favicon.png?v=4">
     <link rel="stylesheet" href="../theme.css?v=1722249000011">
     <link rel="stylesheet" href="dauDetail.css?v=1722249000011">
-    <link rel="stylesheet" href="dauLocalMode.css?v=20261207">
+    <link rel="stylesheet" href="dauLocalMode.css?v=20261211_5">
     <link rel="stylesheet" href="../mapModal.css?v=20261203">
     <script src="../theme.js"></script>
 </head>
@@ -26,6 +26,15 @@
                     <span id="localModeActiveBadge" class="local-mode-badge" style="display: none;">⚡ 本地数据库模式</span>
                 </div>
                 <p class="subtitle" id="dauPageSubtitle">报表日期：- · 共 0 条活跃记录</p>
+                <div class="local-header-meta-row" id="localHeaderMetaRow" style="display: none;">
+                    <span class="local-db-meta" id="localDbMetaText">正在读取本地数据库状态...</span>
+                    <div class="local-sync-progress-wrap" id="localSyncProgressWrap" style="display: none;">
+                        <span id="localSyncProgressText">同步中...</span>
+                        <div class="local-progress-track">
+                            <div class="local-progress-fill" id="localSyncProgressFill" style="width: 0%;"></div>
+                        </div>
+                    </div>
+                </div>
             </div>
             <div class="header-right">
                 <div class="header-date-filter" id="legacyDateFilter">
@@ -37,7 +46,42 @@
                         <button type="button" class="quick-date-btn" data-offset="-2" title="切换到前天日活数据">前天</button>
                     </div>
                 </div>
-                <label class="local-mode-switch" id="localModeSwitchLabel" title="开启后使用本地 SQLite 数据库进行日活 / 周活 / 月活极速分析，关闭则恢复原 OSS 实时查询">
+                <div class="local-sync-actions local-header-sync-actions" id="localHeaderSyncActions"
+                    style="display: none;">
+                    <button type="button" id="localRefreshBtn" class="local-btn outline small"
+                        title="增量同步当天最新数据并刷新当前统计视图">
+                        <span>🔄 刷新</span>
+                    </button>
+                    <button type="button" id="localSyncTodayBtn" class="local-btn accent small"
+                        title="增量同步今日数据（按 ETag 去重，重复点击无重复记录）">
+                        <span>⚡ 同步今天</span>
+                    </button>
+                    <div class="local-dropdown">
+                        <button type="button" id="localSyncHistoryBtn" class="local-btn outline small">
+                            <span>同步历史 ▾</span>
+                        </button>
+                        <div class="local-dropdown-menu" id="localSyncHistoryMenu" style="display: none;">
+                            <button type="button" data-sync-days="7">增量同步近 7 天</button>
+                            <button type="button" data-sync-days="30">增量同步近 30 天</button>
+                            <button type="button" data-sync-days="90">增量同步近 90 天</button>
+                            <div class="dropdown-divider"></div>
+                            <button type="button" data-sync-range="current">同步当前选中区间</button>
+                            <button type="button" data-sync-force="today">强制重拉今天 (忽略ETag)</button>
+                        </div>
+                    </div>
+                    <div class="local-dropdown">
+                        <button type="button" id="localCloudBtn" class="local-btn outline small"
+                            title="换电脑时一键备份或恢复本地 SQLite 数据库">
+                            <span>☁️ 换机备份 ▾</span>
+                        </button>
+                        <div class="local-dropdown-menu" id="localCloudMenu" style="display: none;">
+                            <button type="button" id="localBackupBtn">⬆️ 备份数据库到 OSS</button>
+                            <button type="button" id="localRestoreBtn">⬇️ 从 OSS 恢复数据库</button>
+                        </div>
+                    </div>
+                </div>
+                <label class="local-mode-switch" id="localModeSwitchLabel"
+                    title="开启后使用本地 SQLite 数据库进行日活 / 周活 / 月活极速分析，关闭则恢复原 OSS 实时查询">
                     <input type="checkbox" id="localModeToggle">
                     <span class="local-switch-track">
                         <span class="local-switch-thumb"></span>
@@ -50,227 +94,207 @@
 
         <!-- Legacy OSS Live Mode Container (untouched original view) -->
         <div id="legacyDauContainer" class="dau-mode-section">
-        <!-- Credentials Warning Alert -->
-        <div id="noConfigAlert" class="warning-alert" style="display: none;">
-            <span>⚠️ <strong>尚未配置 OSS 凭证</strong>。当前展示为静态演示数据。请前往「OSS 工具」配置凭证以查看实时日活详情。</span>
-        </div>
+            <!-- Credentials Warning Alert -->
+            <div id="noConfigAlert" class="warning-alert" style="display: none;">
+                <span>⚠️ <strong>尚未配置 OSS 凭证</strong>。当前展示为静态演示数据。请前往「OSS 工具」配置凭证以查看实时日活详情。</span>
+            </div>
 
-        <!-- School DAU & Hourly Timeline Chart Section -->
-        <div class="chart-panel card">
-            <div class="panel-header">
-                <div class="panel-header-left">
-                    <div class="chart-tab-group" role="tablist">
-                        <button id="chartTabSchool" class="chart-tab-btn active" role="tab" aria-selected="true"
-                            data-chart="school">
-                            <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor">
-                                <path d="M5 13.18v4L12 21l7-3.82v-4L12 17l-7-3.82zM12 3L1 9l11 6 9-4.91V17h2V9L12 3z" />
-                            </svg>
-                            <span>各学校日活分布</span>
-                        </button>
-                        <button id="chartTabTimeline" class="chart-tab-btn" role="tab" aria-selected="false"
-                            data-chart="timeline">
-                            <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor">
+            <!-- School DAU & Hourly Timeline Chart Section -->
+            <div class="chart-panel card">
+                <div class="panel-header">
+                    <div class="panel-header-left">
+                        <div class="chart-tab-group" role="tablist">
+                            <button id="chartTabSchool" class="chart-tab-btn active" role="tab" aria-selected="true"
+                                data-chart="school">
+                                <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor">
+                                    <path
+                                        d="M5 13.18v4L12 21l7-3.82v-4L12 17l-7-3.82zM12 3L1 9l11 6 9-4.91V17h2V9L12 3z" />
+                                </svg>
+                                <span>各学校日活分布</span>
+                            </button>
+                            <button id="chartTabTimeline" class="chart-tab-btn" role="tab" aria-selected="false"
+                                data-chart="timeline">
+                                <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor">
+                                    <path
+                                        d="M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67z" />
+                                </svg>
+                                <span>时段在线人数趋势 (24h)</span>
+                            </button>
+                        </div>
+                        <span class="subtitle" id="chartSubtitle">根据 shopId 分类汇总各学校日活人数（横轴：学校，纵轴：日活人数）</span>
+                    </div>
+                    <div class="panel-header-right">
+                        <div id="studentTotalBadge" class="school-total-badge student-total-badge" title="当前统计的学生总人数">
+                            <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" style="opacity: 0.85;">
                                 <path
-                                    d="M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67z" />
+                                    d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z" />
                             </svg>
-                            <span>时段在线人数趋势 (24h)</span>
+                            <span>学生总人数：<strong id="studentTotalCount">0</strong> 人</span>
+                        </div>
+                        <div id="schoolTotalBadge" class="school-total-badge" title="当前统计的学校总数">
+                            <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" style="opacity: 0.85;">
+                                <path
+                                    d="M12 3L1 9l4 2.18v6L12 21l7-3.82v-6l2-1.09V17h2V9L12 3zm6.82 6L12 12.72 5.18 9 12 5.28 18.82 9zM17 15.99l-5 2.73-5-2.73v-3.72L12 15l5-2.73v3.72z" />
+                            </svg>
+                            <span>学校总数：<strong id="schoolTotalCount">0</strong> 所</span>
+                        </div>
+                        <button id="openSchoolMapBtn" class="school-map-trigger-btn" type="button"
+                            title="在地图上查看所有学校/门店位置分布（自动合并同校坐标偏差）">
+                            <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
+                                <path
+                                    d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z" />
+                            </svg>
+                            <span>学校门店地图</span>
+                        </button>
+                        <div id="timelinePeakBadge" class="school-total-badge timeline-peak-badge"
+                            style="display: none;" title="当天最高峰在线时段与人数">
+                            <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" style="opacity: 0.85;">
+                                <path d="M16 6l2.29 2.29-4.88 4.88-4-4L2 16.59 3.41 18l6-6 4 4 6.3-6.29L22 12V6z" />
+                            </svg>
+                            <span>在线峰值：<strong id="timelinePeakTime">-</strong> (<strong
+                                    id="timelinePeakCount">0</strong>
+                                人)</span>
+                        </div>
+                        <button id="resetSchoolFilterBtn" class="reset-school-btn" style="display: none;"
+                            title="取消柱状图选中，查看全部学校">
+                            <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor">
+                                <path
+                                    d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z" />
+                            </svg>
+                            <span id="resetSchoolFilterText">取消选中学校</span>
+                        </button>
+                        <button id="resetHourFilterBtn" class="reset-school-btn" style="display: none;"
+                            title="取消时段筛选，查看全天">
+                            <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor">
+                                <path
+                                    d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z" />
+                            </svg>
+                            <span id="resetHourFilterText">取消时段筛选</span>
                         </button>
                     </div>
-                    <span class="subtitle" id="chartSubtitle">根据 shopId 分类汇总各学校日活人数（横轴：学校，纵轴：日活人数）</span>
                 </div>
-                <div class="panel-header-right">
-                    <div id="studentTotalBadge" class="school-total-badge student-total-badge" title="当前统计的学生总人数">
-                        <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" style="opacity: 0.85;">
-                            <path
-                                d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z" />
-                        </svg>
-                        <span>学生总人数：<strong id="studentTotalCount">0</strong> 人</span>
+                <div class="chart-container" style="position: relative; height: 280px; width: 100%; margin-top: 16px;">
+                    <div id="schoolDauLineChart" style="width: 100%; height: 100%;"></div>
+                    <div id="timelineDauChart" style="width: 100%; height: 100%; display: none;"></div>
+                </div>
+            </div>
+
+            <!-- Filter & Control Panel -->
+            <div class="control-panel card">
+                <div class="filter-group">
+                    <div class="filter-item search-item">
+                        <label for="dauSearchInput">搜索：</label>
+                        <input type="text" id="dauSearchInput"
+                            placeholder="按用户名 / 老师 / 年级 / 卡类型 / 学校 / 设备 / 设备ID / 账号搜索..." />
                     </div>
-                    <div id="schoolTotalBadge" class="school-total-badge" title="当前统计的学校总数">
-                        <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" style="opacity: 0.85;">
-                            <path
-                                d="M12 3L1 9l4 2.18v6L12 21l7-3.82v-6l2-1.09V17h2V9L12 3zm6.82 6L12 12.72 5.18 9 12 5.28 18.82 9zM17 15.99l-5 2.73-5-2.73v-3.72L12 15l5-2.73v3.72z" />
-                        </svg>
-                        <span>学校总数：<strong id="schoolTotalCount">0</strong> 所</span>
+                    <div class="filter-item">
+                        <label for="dauSchoolSelect">学校分类：</label>
+                        <select id="dauSchoolSelect">
+                            <option value="all">全部学校</option>
+                        </select>
                     </div>
-                    <button id="openSchoolMapBtn" class="school-map-trigger-btn" type="button" title="在地图上查看所有学校/门店位置分布（自动合并同校坐标偏差）">
-                        <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
-                            <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/>
-                        </svg>
-                        <span>学校门店地图</span>
-                    </button>
-                    <div id="timelinePeakBadge" class="school-total-badge timeline-peak-badge" style="display: none;"
-                        title="当天最高峰在线时段与人数">
-                        <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" style="opacity: 0.85;">
-                            <path d="M16 6l2.29 2.29-4.88 4.88-4-4L2 16.59 3.41 18l6-6 4 4 6.3-6.29L22 12V6z" />
-                        </svg>
-                        <span>在线峰值：<strong id="timelinePeakTime">-</strong> (<strong id="timelinePeakCount">0</strong>
-                            人)</span>
+                    <div class="filter-item">
+                        <label for="dauVersionSelect">版本分类：</label>
+                        <select id="dauVersionSelect">
+                            <option value="all">全部版本</option>
+                        </select>
                     </div>
-                    <button id="resetSchoolFilterBtn" class="reset-school-btn" style="display: none;"
-                        title="取消柱状图选中，查看全部学校">
+                    <div class="filter-item">
+                        <label for="dauCardSelect">卡类型：</label>
+                        <select id="dauCardSelect">
+                            <option value="all">全部卡类型</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="action-group" style="display: flex; gap: 10px; align-items: center;">
+                    <button id="dauRefreshBtn" class="dau-refresh-btn" title="点击重新从 OSS 获取最新日活数据">
                         <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor">
                             <path
-                                d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z" />
+                                d="M17.65 6.35C16.2 4.9 14.21 4 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08c-.82 2.33-3.04 4-5.65 4-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z" />
                         </svg>
-                        <span id="resetSchoolFilterText">取消选中学校</span>
+                        <span>刷新数据</span>
                     </button>
-                    <button id="resetHourFilterBtn" class="reset-school-btn" style="display: none;" title="取消时段筛选，查看全天">
+                    <button id="dauSortBtn" class="dau-sort-btn" title="点击切换最后活跃时间排序方向">
+                        <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor">
+                            <path d="M3 18h6v-2H3v2zM3 6v2h18V6H3zm0 7h12v-2H3v2z" />
+                        </svg>
+                        <span id="dauSortText">最新在前 (最后活跃时间 ↓)</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Main Data Table Panel -->
+            <div class="table-panel card">
+                <!-- 版本分类统计标签栏 -->
+                <div class="dau-version-legend-bar" id="dauVersionLegendBar" style="display: none;">
+                    <div class="legend-title">
                         <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor">
                             <path
-                                d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z" />
+                                d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
                         </svg>
-                        <span id="resetHourFilterText">取消时段筛选</span>
-                    </button>
+                        <span>版本分布：</span>
+                    </div>
+                    <div class="legend-tags" id="dauVersionLegendTags"></div>
+                </div>
+                <div class="table-wrapper">
+                    <table class="dau-table">
+                        <thead>
+                            <tr>
+                                <th style="width: 4%; text-align: center;">#</th>
+                                <th style="width: 8.5%;">账号 ID</th>
+                                <th style="width: 7.5%;">用户名</th>
+                                <th style="width: 13%;">学校名称</th>
+                                <th style="width: 6.5%;">老师名称</th>
+                                <th style="width: 5.5%; text-align: center;">年级</th>
+                                <th style="width: 8%; text-align: center;">卡类型</th>
+                                <th style="width: 6.5%; text-align: center;">版本号</th>
+                                <th style="width: 8.5%;">设备型号</th>
+                                <th style="width: 6.5%; text-align: center;">系统版本</th>
+                                <th style="width: 11%; text-align: center;">最后活跃时间</th>
+                                <th style="width: 7%; text-align: center;">位置定位</th>
+                                <th style="width: 8%; text-align: center;">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="dauTableBody">
+                            <!-- Dynamic DAU rows rendered here -->
+                        </tbody>
+                    </table>
                 </div>
             </div>
-            <div class="chart-container" style="position: relative; height: 280px; width: 100%; margin-top: 16px;">
-                <div id="schoolDauLineChart" style="width: 100%; height: 100%;"></div>
-                <div id="timelineDauChart" style="width: 100%; height: 100%; display: none;"></div>
-            </div>
-        </div>
-
-        <!-- Filter & Control Panel -->
-        <div class="control-panel card">
-            <div class="filter-group">
-                <div class="filter-item search-item">
-                    <label for="dauSearchInput">搜索：</label>
-                    <input type="text" id="dauSearchInput" placeholder="按用户名 / 老师 / 年级 / 卡类型 / 学校 / 设备 / 设备ID / 账号搜索..." />
-                </div>
-                <div class="filter-item">
-                    <label for="dauSchoolSelect">学校分类：</label>
-                    <select id="dauSchoolSelect">
-                        <option value="all">全部学校</option>
-                    </select>
-                </div>
-                <div class="filter-item">
-                    <label for="dauVersionSelect">版本分类：</label>
-                    <select id="dauVersionSelect">
-                        <option value="all">全部版本</option>
-                    </select>
-                </div>
-                <div class="filter-item">
-                    <label for="dauCardSelect">卡类型：</label>
-                    <select id="dauCardSelect">
-                        <option value="all">全部卡类型</option>
-                    </select>
-                </div>
-            </div>
-            <div class="action-group" style="display: flex; gap: 10px; align-items: center;">
-                <button id="dauRefreshBtn" class="dau-refresh-btn" title="点击重新从 OSS 获取最新日活数据">
-                    <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor">
-                        <path
-                            d="M17.65 6.35C16.2 4.9 14.21 4 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08c-.82 2.33-3.04 4-5.65 4-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z" />
-                    </svg>
-                    <span>刷新数据</span>
-                </button>
-                <button id="dauSortBtn" class="dau-sort-btn" title="点击切换最后活跃时间排序方向">
-                    <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor">
-                        <path d="M3 18h6v-2H3v2zM3 6v2h18V6H3zm0 7h12v-2H3v2z" />
-                    </svg>
-                    <span id="dauSortText">最新在前 (最后活跃时间 ↓)</span>
-                </button>
-            </div>
-        </div>
-
-        <!-- Main Data Table Panel -->
-        <div class="table-panel card">
-            <!-- 版本分类统计标签栏 -->
-            <div class="dau-version-legend-bar" id="dauVersionLegendBar" style="display: none;">
-                <div class="legend-title">
-                    <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor">
-                        <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
-                    </svg>
-                    <span>版本分布：</span>
-                </div>
-                <div class="legend-tags" id="dauVersionLegendTags"></div>
-            </div>
-            <div class="table-wrapper">
-                <table class="dau-table">
-                    <thead>
-                        <tr>
-                            <th style="width: 4%; text-align: center;">#</th>
-                            <th style="width: 8.5%;">账号 ID</th>
-                            <th style="width: 7.5%;">用户名</th>
-                            <th style="width: 13%;">学校名称</th>
-                            <th style="width: 6.5%;">老师名称</th>
-                            <th style="width: 5.5%; text-align: center;">年级</th>
-                            <th style="width: 8%; text-align: center;">卡类型</th>
-                            <th style="width: 6.5%; text-align: center;">版本号</th>
-                            <th style="width: 8.5%;">设备型号</th>
-                            <th style="width: 6.5%; text-align: center;">系统版本</th>
-                            <th style="width: 11%; text-align: center;">最后活跃时间</th>
-                            <th style="width: 7%; text-align: center;">位置定位</th>
-                            <th style="width: 8%; text-align: center;">操作</th>
-                        </tr>
-                    </thead>
-                    <tbody id="dauTableBody">
-                        <!-- Dynamic DAU rows rendered here -->
-                    </tbody>
-                </table>
-            </div>
-        </div>
         </div><!-- /#legacyDauContainer -->
 
         <!-- New Local SQLite Analytics Mode Container (DAU / WAU / MAU) -->
         <div id="localDauContainer" class="dau-mode-section local-dau-container" style="display: none;">
-            <!-- Top Period & Sync Toolbar -->
+            <!-- Unified Compact Top Control & KPI Card -->
             <div class="local-toolbar card">
                 <div class="local-toolbar-row">
-                    <div class="local-period-tabs" role="tablist">
-                        <button type="button" class="local-period-tab active" data-mode="dau">📅 日活 (DAU)</button>
-                        <button type="button" class="local-period-tab" data-mode="wau">📆 周活 (WAU)</button>
-                        <button type="button" class="local-period-tab" data-mode="mau">🗓️ 月活 (MAU)</button>
-                        <button type="button" class="local-period-tab" data-mode="custom">🔧 自定义区间</button>
-                    </div>
+                    <div class="local-toolbar-left">
+                        <div class="local-period-tabs" role="tablist">
+                            <button type="button" class="local-period-tab active" data-mode="dau">📅 日活</button>
+                            <button type="button" class="local-period-tab" data-mode="wau">📆 周活</button>
+                            <button type="button" class="local-period-tab" data-mode="mau">🗓️ 月活</button>
+                            <button type="button" class="local-period-tab" data-mode="custom">🔧 自定义</button>
+                        </div>
 
-                    <div class="local-sync-actions">
-                        <button type="button" id="localSyncTodayBtn" class="local-btn accent" title="增量同步今日数据（按 ETag 去重，重复点击无重复记录）">
-                            <span>⚡ 同步今天</span>
-                        </button>
-                        <div class="local-dropdown">
-                            <button type="button" id="localSyncHistoryBtn" class="local-btn outline">
-                                <span>同步历史 ▾</span>
-                            </button>
-                            <div class="local-dropdown-menu" id="localSyncHistoryMenu" style="display: none;">
-                                <button type="button" data-sync-days="7">增量同步近 7 天</button>
-                                <button type="button" data-sync-days="30">增量同步近 30 天</button>
-                                <button type="button" data-sync-days="90">增量同步近 90 天</button>
-                                <div class="dropdown-divider"></div>
-                                <button type="button" data-sync-range="current">同步当前选中区间</button>
-                                <button type="button" data-sync-force="today">强制重拉今天 (忽略ETag)</button>
+                        <div class="local-period-controls">
+                            <div class="local-quick-pills" id="localQuickPills"></div>
+
+                            <div class="local-period-stepper" id="localPeriodStepper">
+                                <button type="button" id="localPrevPeriodBtn" class="local-btn outline small"
+                                    title="切换到上一周期">‹ 上一期</button>
+                                <input type="date" id="localSingleDate" style="display: none;">
+                                <input type="month" id="localMonthInput" style="display: none;">
+                                <span id="localWeekLabel" class="local-period-display" style="display: none;">-</span>
+                                <button type="button" id="localNextPeriodBtn" class="local-btn outline small"
+                                    title="切换到下一周期">下一期 ›</button>
                             </div>
-                        </div>
-                        <div class="local-dropdown">
-                            <button type="button" id="localCloudBtn" class="local-btn outline" title="换电脑时一键备份或恢复本地 SQLite 数据库">
-                                <span>☁️ 换机备份 ▾</span>
-                            </button>
-                            <div class="local-dropdown-menu" id="localCloudMenu" style="display: none;">
-                                <button type="button" id="localBackupBtn">⬆️ 备份数据库到 OSS</button>
-                                <button type="button" id="localRestoreBtn">⬇️ 从 OSS 恢复数据库</button>
+
+                            <div class="local-date-range" id="localCustomRangeWrap" style="display: none;">
+                                <input type="date" id="localStartDate">
+                                <span class="range-sep">至</span>
+                                <input type="date" id="localEndDate">
+                                <button type="button" id="localQueryBtn" class="local-btn primary small">查询</button>
                             </div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Friendly Mode-Specific Period Picker Row -->
-                <div class="local-period-selector-row">
-                    <div class="local-period-controls">
-                        <div class="local-quick-pills" id="localQuickPills"></div>
-
-                        <div class="local-period-stepper" id="localPeriodStepper">
-                            <button type="button" id="localPrevPeriodBtn" class="local-btn outline small" title="切换到上一周期">‹ 上一期</button>
-                            <input type="date" id="localSingleDate" style="display: none;">
-                            <input type="month" id="localMonthInput" style="display: none;">
-                            <span id="localWeekLabel" class="local-period-display" style="display: none;">-</span>
-                            <button type="button" id="localNextPeriodBtn" class="local-btn outline small" title="切换到下一周期">下一期 ›</button>
-                        </div>
-
-                        <div class="local-date-range" id="localCustomRangeWrap" style="display: none;">
-                            <input type="date" id="localStartDate">
-                            <span class="range-sep">至</span>
-                            <input type="date" id="localEndDate">
-                            <button type="button" id="localQueryBtn" class="local-btn primary small">查询</button>
                         </div>
                     </div>
 
@@ -279,14 +303,41 @@
                     </div>
                 </div>
 
-                <!-- DB Status & Sync Progress Bar -->
-                <div class="local-status-strip">
-                    <div class="local-db-meta" id="localDbMetaText">正在读取本地数据库状态...</div>
-                    <div class="local-sync-progress-wrap" id="localSyncProgressWrap" style="display: none;">
-                        <span id="localSyncProgressText">同步中...</span>
-                        <div class="local-progress-track">
-                            <div class="local-progress-fill" id="localSyncProgressFill" style="width: 0%;"></div>
+                <!-- Compact Unified KPI Bar (merged into the same top card) -->
+                <div class="local-kpi-grid" id="localKpiGrid">
+                    <div class="local-kpi-card kpi-primary">
+                        <div class="kpi-label" id="kpiRangeLabel">当日日活 (DAU)</div>
+                        <div class="kpi-main-row">
+                            <span class="kpi-value" id="kpiRangeUsers">0</span>
+                            <span class="kpi-unit">人</span>
+                            <span class="kpi-delta flat" id="kpiDeltaBadge" style="display: none;">-</span>
                         </div>
+                        <div class="kpi-sub" id="kpiRangeSub">统计范围：-</div>
+                    </div>
+                    <div class="local-kpi-card kpi-cyan">
+                        <div class="kpi-label" id="kpiSecondLabel">日均活跃 / 人均天数</div>
+                        <div class="kpi-triple" id="kpiSecondValue">
+                            <span><strong id="kpiDauVal">0</strong> 人</span>
+                        </div>
+                        <div class="kpi-sub" id="kpiStickinessSub">-</div>
+                    </div>
+                    <div class="local-kpi-card kpi-green">
+                        <div class="kpi-label">新用户 vs 回访老用户</div>
+                        <div class="kpi-triple">
+                            <span>新 <strong id="kpiNewUsers">0</strong></span>
+                            <span class="triple-sep">/</span>
+                            <span>老 <strong id="kpiReturningUsers">0</strong></span>
+                        </div>
+                        <div class="kpi-sub" id="kpiNewUsersSub">新用户占比 0% · 回访占比 0%</div>
+                    </div>
+                    <div class="local-kpi-card kpi-purple">
+                        <div class="kpi-label">覆盖学校数 / 单日峰值</div>
+                        <div class="kpi-triple">
+                            <span><strong id="kpiSchoolCount">0</strong> 所</span>
+                            <span class="triple-sep">·</span>
+                            <span id="kpiPeakWrap">峰值 <strong id="kpiPeakVal">0</strong> 人</span>
+                        </div>
+                        <div class="kpi-sub" id="kpiSchoolSub">已按账号跨天自动去重</div>
                     </div>
                 </div>
             </div>
@@ -303,57 +354,25 @@
                 </div>
             </div>
 
-            <!-- KPI Cards Grid -->
-            <div class="local-kpi-grid" id="localKpiGrid">
-                <div class="local-kpi-card kpi-primary">
-                    <div class="kpi-label" id="kpiRangeLabel">当日日活 (DAU)</div>
-                    <div class="kpi-main-row">
-                        <span class="kpi-value" id="kpiRangeUsers">0</span>
-                        <span class="kpi-unit">人</span>
-                        <span class="kpi-delta flat" id="kpiDeltaBadge" style="display: none;">-</span>
-                    </div>
-                    <div class="kpi-sub" id="kpiRangeSub">统计范围：-</div>
-                </div>
-                <div class="local-kpi-card kpi-cyan">
-                    <div class="kpi-label" id="kpiSecondLabel">日均活跃 / 人均天数</div>
-                    <div class="kpi-triple" id="kpiSecondValue">
-                        <span><strong id="kpiDauVal">0</strong> 人</span>
-                    </div>
-                    <div class="kpi-sub" id="kpiStickinessSub">-</div>
-                </div>
-                <div class="local-kpi-card kpi-green">
-                    <div class="kpi-label">新用户 vs 回访老用户</div>
-                    <div class="kpi-triple">
-                        <span>新 <strong id="kpiNewUsers">0</strong></span>
-                        <span class="triple-sep">/</span>
-                        <span>老 <strong id="kpiReturningUsers">0</strong></span>
-                    </div>
-                    <div class="kpi-sub" id="kpiNewUsersSub">新用户占比 0% · 回访占比 0%</div>
-                </div>
-                <div class="local-kpi-card kpi-purple">
-                    <div class="kpi-label">覆盖学校数 / 单日峰值</div>
-                    <div class="kpi-triple">
-                        <span><strong id="kpiSchoolCount">0</strong> 所</span>
-                        <span class="triple-sep">·</span>
-                        <span id="kpiPeakWrap">峰值 <strong id="kpiPeakVal">0</strong> 人</span>
-                    </div>
-                    <div class="kpi-sub" id="kpiSchoolSub">已按账号跨天自动去重</div>
-                </div>
-            </div>
-
             <!-- Charts Panel -->
             <div class="local-chart-panel card">
                 <div class="panel-header">
                     <div class="panel-header-left">
                         <div class="chart-tab-group" role="tablist">
-                            <button type="button" class="chart-tab-btn local-chart-tab active" data-local-chart="trend">活跃趋势图</button>
-                            <button type="button" class="chart-tab-btn local-chart-tab" data-local-chart="school">学校活跃排行</button>
-                            <button type="button" class="chart-tab-btn local-chart-tab" data-local-chart="freq">活跃频次分布</button>
+                            <button type="button" class="chart-tab-btn local-chart-tab active"
+                                data-local-chart="school">学校活跃排行</button>
+                            <button type="button" class="chart-tab-btn local-chart-tab" data-local-chart="timeline">时段趋势
+                                (24h)</button>
+                            <button type="button" class="chart-tab-btn local-chart-tab"
+                                data-local-chart="trend">活跃趋势图</button>
+                            <button type="button" class="chart-tab-btn local-chart-tab"
+                                data-local-chart="freq">活跃频次分布</button>
                         </div>
-                        <span class="subtitle" id="localChartSubtitle">按当前周期展示去重活跃人数变化（点击柱条/点可下钻）</span>
+                        <span class="subtitle" id="localChartSubtitle">按学校汇总本周期去重活跃人数（点击柱条可筛选学校）</span>
                     </div>
                     <div class="panel-header-right">
-                        <button type="button" id="localResetFilterBtn" class="reset-school-btn" style="display: none;">✕ 清除筛选条件</button>
+                        <button type="button" id="localResetFilterBtn" class="reset-school-btn" style="display: none;">✕
+                            清除筛选条件</button>
                     </div>
                 </div>
                 <div class="local-chart-box">
@@ -638,11 +657,15 @@
                             </div>
                             <div class="u-info-card" id="uGridLocationCard">
                                 <span class="u-label">地理位置 (GPS定位)</span>
-                                <div class="u-value-box" style="display: flex; align-items: center; justify-content: space-between;">
-                                    <span class="u-value code-font" id="uGridLocationCoords" style="font-size: 11px;">未获取到位置</span>
-                                    <button class="location-tag-btn" id="uGridOpenMapBtn" type="button" style="display: none;">
+                                <div class="u-value-box"
+                                    style="display: flex; align-items: center; justify-content: space-between;">
+                                    <span class="u-value code-font" id="uGridLocationCoords"
+                                        style="font-size: 11px;">未获取到位置</span>
+                                    <button class="location-tag-btn" id="uGridOpenMapBtn" type="button"
+                                        style="display: none;">
                                         <svg viewBox="0 0 24 24" width="11" height="11" fill="currentColor">
-                                            <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/>
+                                            <path
+                                                d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z" />
                                         </svg>
                                         定位
                                     </button>
@@ -706,6 +729,68 @@
         </div>
     </div>
 
+    <!-- 本地库服务启动指引弹框（未启动服务或 file:// 打开时弹出，方便复制命令与地址） -->
+    <div id="localServerGuideModal" class="local-guide-overlay" style="display: none;" role="dialog" aria-modal="true"
+        aria-labelledby="localGuideTitle">
+        <div class="local-guide-modal">
+            <div class="local-guide-header">
+                <div class="local-guide-title-wrap">
+                    <span class="local-guide-icon">⚡</span>
+                    <div>
+                        <h3 id="localGuideTitle">开启本地库模式需启动本地服务</h3>
+                        <p id="localGuideReason" class="local-guide-subtitle">未检测到本地 SQLite 服务，请先在终端启动服务后再开启</p>
+                    </div>
+                </div>
+                <button type="button" id="localGuideCloseX" class="local-guide-close-x" title="关闭">✕</button>
+            </div>
+
+            <div class="local-guide-body">
+                <div class="local-guide-item">
+                    <div class="local-guide-item-head">
+                        <span class="local-guide-step">1</span>
+                        <span class="local-guide-label">一键启动命令（终端直接粘贴运行）</span>
+                        <button type="button" class="local-guide-copy-btn"
+                            data-copy-target="localGuideFullCmd">复制命令</button>
+                    </div>
+                    <pre
+                        class="local-guide-code"><code id="localGuideFullCmd">cd /Users/zt/zt/web/train-report-web && npm run dev</code></pre>
+                </div>
+
+                <div class="local-guide-item">
+                    <div class="local-guide-item-head">
+                        <span class="local-guide-step">2</span>
+                        <span class="local-guide-label">如已在项目根目录，直接运行</span>
+                        <button type="button" class="local-guide-copy-btn"
+                            data-copy-target="localGuideShortCmd">复制命令</button>
+                    </div>
+                    <pre class="local-guide-code"><code id="localGuideShortCmd">npm run dev</code></pre>
+                </div>
+
+                <div class="local-guide-item">
+                    <div class="local-guide-item-head">
+                        <span class="local-guide-step">3</span>
+                        <span class="local-guide-label">启动后通过本地地址访问</span>
+                        <div class="local-guide-item-actions">
+                            <button type="button" class="local-guide-copy-btn"
+                                data-copy-target="localGuideUrl">复制地址</button>
+                            <a id="localGuideOpenLink" class="local-guide-open-btn" href="http://localhost:3000"
+                                target="_blank" rel="noopener">打开地址 ↗</a>
+                        </div>
+                    </div>
+                    <pre class="local-guide-code"><code id="localGuideUrl">http://localhost:3000</code></pre>
+                </div>
+            </div>
+
+            <div class="local-guide-footer">
+                <button type="button" id="localGuideCopyAllBtn" class="local-btn outline">复制全部内容</button>
+                <div class="local-guide-footer-right">
+                    <button type="button" id="localGuideCloseBtn" class="local-btn outline">关闭</button>
+                    <button type="button" id="localGuideRetryBtn" class="local-btn accent">已启动，重新检测</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- 轻量级浮动 Toast 提示 -->
     <div id="dauToast" class="dau-toast" style="display: none;">已复制到剪贴板</div>
 
@@ -715,7 +800,7 @@
     <script src="https://gosspublic.alicdn.com/aliyun-oss-sdk-6.18.0.min.js"></script>
     <script src="../mapHelper.js?v=20261203_2"></script>
     <script src="dauDetail.js?v=1722249000011"></script>
-    <script src="dauLocalMode.js?v=20261207"></script>
+    <script src="dauLocalMode.js?v=20261211_6"></script>
 </body>
 
 </html>

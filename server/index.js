@@ -9,8 +9,12 @@ const db = require('./db');
 const { SimpleOssClient, parseUserActivityRecord } = require('./ossClient');
 
 const ROOT_DIR = path.resolve(__dirname, '..');
+const HOST = process.env.HOST || '127.0.0.1';
 const PORT = Number(process.env.PORT || 3000);
 const DEFAULT_BACKUP_KEY = 'usertemp/xuelianxitong/_local_cache/dau.db';
+const OSS_CONFIG_PATH = path.join(db.DATA_DIR, 'oss-config.json');
+const AUTO_SYNC_INTERVAL_MS = 10 * 60 * 1000; // 10 minutes
+const MAX_SYNC_DAYS = 100;
 
 const MIME_TYPES = {
     '.html': 'text/html; charset=utf-8',
@@ -35,8 +39,11 @@ const MIME_TYPES = {
 // In-memory sync job status (single-user local server)
 const syncJob = {
     running: false,
+    source: 'manual',
     startedAt: null,
     finishedAt: null,
+    lastAutoSyncAt: null,
+    autoSyncIntervalMinutes: 10,
     startDate: null,
     endDate: null,
     totalDays: 0,
@@ -50,6 +57,52 @@ const syncJob = {
     upsertedRecords: 0,
     error: null
 };
+
+let autoSyncIntervalHandle = null;
+
+function saveOssConfig(cfg) {
+    if (!cfg || !cfg.accessKeyId || !cfg.accessKeySecret || !cfg.endpoint || !cfg.bucket) return;
+    try {
+        if (!fs.existsSync(db.DATA_DIR)) {
+            fs.mkdirSync(db.DATA_DIR, { recursive: true });
+        }
+        const payload = {
+            accessKeyId: String(cfg.accessKeyId).trim(),
+            accessKeySecret: String(cfg.accessKeySecret).trim(),
+            endpoint: String(cfg.endpoint).trim(),
+            bucket: String(cfg.bucket).trim()
+        };
+        fs.writeFileSync(OSS_CONFIG_PATH, JSON.stringify(payload, null, 2), { mode: 0o600 });
+    } catch (err) {
+        console.warn('[auto-sync] Failed to persist OSS config:', err.message);
+    }
+}
+
+function loadSavedOssConfig() {
+    try {
+        if (!fs.existsSync(OSS_CONFIG_PATH)) return null;
+        const cfg = JSON.parse(fs.readFileSync(OSS_CONFIG_PATH, 'utf8'));
+        if (cfg && cfg.accessKeyId && cfg.accessKeySecret && cfg.endpoint && cfg.bucket) {
+            return cfg;
+        }
+    } catch (_) { }
+    return null;
+}
+
+function startAutoSyncTimer() {
+    if (autoSyncIntervalHandle) clearInterval(autoSyncIntervalHandle);
+    autoSyncIntervalHandle = setInterval(() => {
+        if (syncJob.running) return;
+        const ossConfig = loadSavedOssConfig();
+        if (!ossConfig) return;
+        const today = getTodayStr();
+        console.log(`[auto-sync] 每10分钟定时触发当天增量同步 (${today})`);
+        runSyncJob({ ossConfig, startDate: today, endDate: today, force: false, source: 'auto-10m' });
+    }, AUTO_SYNC_INTERVAL_MS);
+    if (typeof autoSyncIntervalHandle.unref === 'function') {
+        autoSyncIntervalHandle.unref();
+    }
+}
 
 function getTodayStr() {
     const now = new Date();
@@ -66,7 +119,7 @@ function enumerateDates(startDate, endDate) {
     if (isNaN(s.getTime()) || isNaN(e.getTime()) || s > e) return result;
     const cur = new Date(s);
     let guard = 0;
-    while (cur <= e && guard < 366) {
+    while (cur <= e && guard < MAX_SYNC_DAYS) {
         result.push(cur.toISOString().slice(0, 10));
         cur.setUTCDate(cur.getUTCDate() + 1);
         guard++;
@@ -174,11 +227,12 @@ async function syncSingleDate(ossClient, statDate, force = false) {
     };
 }
 
-async function runSyncJob({ ossConfig, startDate, endDate, force = false }) {
+async function runSyncJob({ ossConfig, startDate, endDate, force = false, source = 'manual' }) {
     const ossClient = new SimpleOssClient(ossConfig);
     const dates = enumerateDates(startDate, endDate);
 
     syncJob.running = true;
+    syncJob.source = source;
     syncJob.startedAt = new Date().toISOString();
     syncJob.finishedAt = null;
     syncJob.startDate = startDate;
@@ -209,6 +263,9 @@ async function runSyncJob({ ossConfig, startDate, endDate, force = false }) {
         syncJob.running = false;
         syncJob.currentDate = null;
         syncJob.finishedAt = new Date().toISOString();
+        if (source !== 'manual') {
+            syncJob.lastAutoSyncAt = syncJob.finishedAt;
+        }
     }
 }
 
@@ -280,16 +337,29 @@ async function handleApi(req, res, parsedUrl) {
         const startDate = body.startDate || today;
         const endDate = body.endDate || today;
         const force = Boolean(body.force);
+        const source = body.source || 'manual';
+        const ossConfig = (body.ossConfig && body.ossConfig.accessKeyId) ? body.ossConfig : loadSavedOssConfig();
 
-        if (!body.ossConfig || !body.ossConfig.accessKeyId) {
+        if (!ossConfig || !ossConfig.accessKeyId) {
             return sendJson(res, 400, { ok: false, error: '请先在「OSS 工具」页面配置 OSS 凭证' });
         }
 
+        const sTime = Date.parse(`${startDate}T00:00:00Z`);
+        const eTime = Date.parse(`${endDate}T00:00:00Z`);
+        if (isNaN(sTime) || isNaN(eTime) || sTime > eTime) {
+            return sendJson(res, 400, { ok: false, error: '无效的同步日期范围' });
+        }
+        const spanDays = Math.floor((eTime - sTime) / 86400000) + 1;
+        if (spanDays > MAX_SYNC_DAYS) {
+            return sendJson(res, 400, { ok: false, error: `单次同步最多支持 ${MAX_SYNC_DAYS} 天（当前选择了 ${spanDays} 天），请缩小日期范围` });
+        }
+
         // Validate credentials shape synchronously before kicking off background task
-        new SimpleOssClient(body.ossConfig);
+        new SimpleOssClient(ossConfig);
+        saveOssConfig(ossConfig);
 
         // Kick off sync asynchronously so browser gets immediate response & polls progress
-        runSyncJob({ ossConfig: body.ossConfig, startDate, endDate, force });
+        runSyncJob({ ossConfig, startDate, endDate, force, source });
 
         return sendJson(res, 200, {
             ok: true,
@@ -339,6 +409,7 @@ async function handleApi(req, res, parsedUrl) {
         const schoolId = sp.get('schoolId') || 'all';
         const version = sp.get('version') || 'all';
         const serviceName = sp.get('serviceName') || 'all';
+        const timeSlot = sp.has('timeSlot') ? sp.get('timeSlot') : null;
         const search = sp.get('search') || '';
         const sortBy = sp.get('sortBy') || 'lastActive';
         const sortDir = sp.get('sortDir') || 'desc';
@@ -346,7 +417,7 @@ async function handleApi(req, res, parsedUrl) {
         const offset = Number(sp.get('offset') || 0);
 
         const data = db.queryUsers({
-            startDate, endDate, schoolId, version, serviceName,
+            startDate, endDate, schoolId, version, serviceName, timeSlot,
             search, sortBy, sortDir, limit, offset
         });
         return sendJson(res, 200, { ok: true, data });
@@ -455,7 +526,7 @@ function serveStatic(req, res, parsedUrl) {
     const contentType = MIME_TYPES[ext] || 'application/octet-stream';
     res.writeHead(200, {
         'Content-Type': contentType,
-        'Cache-Control': 'no-cache'
+        'Cache-Control': 'no-store, no-cache, must-revalidate'
     });
     fs.createReadStream(targetFile).pipe(res);
 }
@@ -476,19 +547,23 @@ const server = http.createServer(async (req, res) => {
     }
 });
 
-// Initialize DB on startup
+// Initialize DB on startup & enable 10-minute background incremental sync
 db.getDb();
+startAutoSyncTimer();
 
-server.listen(PORT, () => {
-    console.log(`\n🚀 Train Report 本地服务已启动: http://localhost:${PORT}`);
-    console.log(`🗄️  本地 SQLite 数据库: ${db.DB_PATH}\n`);
+server.listen(PORT, HOST, () => {
+    console.log(`\n🚀 Train Report 本地服务已启动: http://${HOST === '127.0.0.1' ? 'localhost' : HOST}:${PORT}`);
+    console.log(`🗄️  本地 SQLite 数据库: ${db.DB_PATH}`);
+    console.log(`⏱️  自动增量同步: 每 10 分钟自动同步当天增量数据\n`);
 });
 
 process.on('SIGINT', () => {
+    if (autoSyncIntervalHandle) clearInterval(autoSyncIntervalHandle);
     db.closeDb();
     process.exit(0);
 });
 process.on('SIGTERM', () => {
+    if (autoSyncIntervalHandle) clearInterval(autoSyncIntervalHandle);
     db.closeDb();
     process.exit(0);
 });
