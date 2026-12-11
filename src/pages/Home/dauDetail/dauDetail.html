@@ -11,7 +11,7 @@
     <link rel="shortcut icon" href="../../../assets/favicon.png?v=4">
     <link rel="stylesheet" href="../theme.css?v=1722249000011">
     <link rel="stylesheet" href="dauDetail.css?v=1722249000011">
-    <link rel="stylesheet" href="dauLocalMode.css?v=20261211_5">
+    <link rel="stylesheet" href="dauLocalMode.css?v=20261211_6">
     <link rel="stylesheet" href="../mapModal.css?v=20261203">
     <script src="../theme.js"></script>
 </head>
@@ -371,6 +371,12 @@
                         <span class="subtitle" id="localChartSubtitle">按学校汇总本周期去重活跃人数（点击柱条可筛选学校）</span>
                     </div>
                     <div class="panel-header-right">
+                        <button id="localOpenSchoolMapBtn" class="school-map-trigger-btn" type="button" title="在地图上查看当前周期所有学校/门店位置分布">
+                            <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor">
+                                <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/>
+                            </svg>
+                            <span>学校门店地图</span>
+                        </button>
                         <button type="button" id="localResetFilterBtn" class="reset-school-btn" style="display: none;">✕
                             清除筛选条件</button>
                     </div>
@@ -415,6 +421,15 @@
 
             <!-- Deduplicated Users Table -->
             <div class="table-panel card">
+                <div class="dau-version-legend-bar" id="localVersionLegendBar" style="display: none;">
+                    <div class="legend-title">
+                        <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor">
+                            <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
+                        </svg>
+                        <span>版本分布：</span>
+                    </div>
+                    <div class="legend-tags" id="localVersionLegendTags"></div>
+                </div>
                 <div class="local-table-header-bar">
                     <span id="localTableSummary">共 0 位去重活跃用户</span>
                     <div class="local-pagination" id="localPagination">
@@ -427,17 +442,20 @@
                     <table class="dau-table local-dau-table">
                         <thead>
                             <tr>
-                                <th style="width: 4%; text-align: center;">#</th>
-                                <th style="width: 11%;">账号 ID</th>
-                                <th style="width: 9%;">用户名</th>
-                                <th style="width: 15%;">学校名称</th>
-                                <th style="width: 8%;">老师</th>
-                                <th style="width: 10%; text-align: center;">卡类型</th>
-                                <th style="width: 7%; text-align: center;">版本号</th>
-                                <th style="width: 8%; text-align: center;">区间活跃天数</th>
-                                <th style="width: 9%; text-align: center;">首次活跃日</th>
-                                <th style="width: 12%; text-align: center;">最后活跃时间</th>
-                                <th style="width: 7%; text-align: center;">操作</th>
+                                <th style="width: 3.5%; text-align: center;">#</th>
+                                <th style="width: 8%;">账号 ID</th>
+                                <th style="width: 7%;">用户名</th>
+                                <th style="width: 12%;">学校名称</th>
+                                <th style="width: 6%;">老师名称</th>
+                                <th style="width: 5.5%; text-align: center;">年级</th>
+                                <th style="width: 7.5%; text-align: center;">卡类型</th>
+                                <th style="width: 6%; text-align: center;">版本号</th>
+                                <th style="width: 8%;">设备型号</th>
+                                <th style="width: 6.5%; text-align: center;">系统版本</th>
+                                <th style="width: 6%; text-align: center;">活跃天数</th>
+                                <th style="width: 10.5%; text-align: center;">最后活跃时间</th>
+                                <th style="width: 6%; text-align: center;">位置定位</th>
+                                <th style="width: 7.5%; text-align: center;">操作</th>
                             </tr>
                         </thead>
                         <tbody id="localTableBody"></tbody>
@@ -799,8 +817,8 @@
     <!-- Aliyun OSS JS SDK -->
     <script src="https://gosspublic.alicdn.com/aliyun-oss-sdk-6.18.0.min.js"></script>
     <script src="../mapHelper.js?v=20261203_2"></script>
-    <script src="dauDetail.js?v=1722249000011"></script>
-    <script src="dauLocalMode.js?v=20261211_6"></script>
+    <script src="dauDetail.js?v=20261211_7"></script>
+    <script src="dauLocalMode.js?v=20261211_7"></script>
 </body>
 
 </html>

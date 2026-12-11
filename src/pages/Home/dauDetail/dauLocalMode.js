@@ -69,7 +69,10 @@
         // Chart & Table DOM
         const chartTabs = document.querySelectorAll('.local-chart-tab');
         const chartSubtitle = document.getElementById('localChartSubtitle');
+        const localOpenSchoolMapBtn = document.getElementById('localOpenSchoolMapBtn');
         const resetFilterBtn = document.getElementById('localResetFilterBtn');
+        const localVersionLegendBar = document.getElementById('localVersionLegendBar');
+        const localVersionLegendTags = document.getElementById('localVersionLegendTags');
         const mainChartDom = document.getElementById('localMainChart');
 
         const searchInput = document.getElementById('localSearchInput');
@@ -120,6 +123,7 @@
         let currentPage = 1;
         const pageSize = 100;
         let lastTotalUsers = 0;
+        let lastLoadedUsers = [];
         let lastOverviewData = null;
         let mainChart = null;
         let syncPollTimer = null;
@@ -235,6 +239,102 @@
             const d = new Date(isoStr);
             if (isNaN(d.getTime())) return String(isoStr);
             return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}:${String(d.getSeconds()).padStart(2, '0')}`;
+        }
+
+        function formatGradeLocal(rawGrade) {
+            if (!rawGrade && rawGrade !== 0) return '-';
+            const s = String(rawGrade).trim();
+            if (!s || s === '-') return '-';
+            const gradeMap = {
+                onegrade: '一年级', twograde: '二年级', threegrade: '三年级',
+                fourgrade: '四年级', fivegrade: '五年级', sixgrade: '六年级',
+                sevengrade: '七年级', eightgrade: '八年级', ninegrade: '九年级',
+                grade1: '一年级', grade2: '二年级', grade3: '三年级',
+                grade4: '四年级', grade5: '五年级', grade6: '六年级',
+                grade7: '七年级', grade8: '八年级', grade9: '九年级',
+                '1': '一年级', '2': '二年级', '3': '三年级',
+                '4': '四年级', '5': '五年级', '6': '六年级',
+                '7': '七年级', '8': '八年级', '9': '九年级'
+            };
+            return gradeMap[s.toLowerCase()] || s;
+        }
+
+        function getLocalVersionBadgeClass(version) {
+            if (typeof window.getDauVersionBadgeClass === 'function') {
+                return window.getDauVersionBadgeClass(version);
+            }
+            const v = String(version || '').trim();
+            if (!v || v === '-') return 'dau-version-default';
+            let hash = 0;
+            for (let i = 0; i < v.length; i++) {
+                hash = ((hash << 5) - hash) + v.charCodeAt(i);
+                hash |= 0;
+            }
+            return `dau-version-c${Math.abs(hash) % 10}`;
+        }
+
+        function toModalUserItem(u) {
+            const hasCoords = u.latitude !== null && u.latitude !== undefined && u.longitude !== null && u.longitude !== undefined && !isNaN(Number(u.latitude)) && !isNaN(Number(u.longitude));
+            const locInfo = hasCoords ? {
+                latitude: Number(u.latitude),
+                longitude: Number(u.longitude),
+                updateTime: u.lastActiveAt || '-'
+            } : null;
+            return {
+                key: u.ossKey || '',
+                lastModified: u.lastActiveAt || '-',
+                username: u.nickName || u.loginName || '-',
+                loginName: u.loginName || '-',
+                account: u.loginName || '-',
+                userId: u.userId || '-',
+                schoolName: u.schoolName || '-',
+                schoolId: u.schoolId || '-',
+                shopName: u.schoolName || '-',
+                shopId: u.schoolId || '-',
+                grade: formatGradeLocal(u.grade),
+                teacherName: u.teacherName || '-',
+                serviceName: u.serviceName || '-',
+                identity: u.identity || '普通学员',
+                appVersion: u.appVersion || '-',
+                deviceName: u.deviceName || '-',
+                deviceId: u.deviceId || '-',
+                phonePlatformVersion: u.phonePlatform || '-',
+                locationInfo: locInfo,
+                rawJson: u,
+                rawData: u
+            };
+        }
+
+        function renderLocalVersionLegend(versions) {
+            if (!localVersionLegendBar || !localVersionLegendTags) return;
+            const list = (versions || []).filter(v => v.activeUsers > 0);
+            if (list.length === 0) {
+                localVersionLegendBar.style.display = 'none';
+                return;
+            }
+            localVersionLegendBar.style.display = 'flex';
+            const selectedVer = versionSelect.value || 'all';
+            localVersionLegendTags.innerHTML = list.map(v => {
+                const verStr = v.appVersion || '-';
+                const cls = getLocalVersionBadgeClass(verStr);
+                const isActive = selectedVer === verStr ? 'active' : '';
+                const label = verStr === '-' ? '未知版本' : `v${verStr}`;
+                return `
+                    <button type="button" class="dau-version-legend-tag ${cls} ${isActive}" data-version="${escapeHtml(verStr)}" title="点击筛选 ${escapeHtml(label)}">
+                        <span>${escapeHtml(label)}</span>
+                        <strong>${v.activeUsers}人</strong>
+                    </button>
+                `;
+            }).join('');
+
+            localVersionLegendTags.querySelectorAll('.dau-version-legend-tag').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const ver = btn.getAttribute('data-version');
+                    versionSelect.value = (versionSelect.value === ver) ? 'all' : ver;
+                    currentPage = 1;
+                    loadLocalDashboard();
+                });
+            });
         }
 
         function getOssConfig() {
@@ -721,6 +821,7 @@
 
                 renderKpis(json.data);
                 updateFilterDropdowns(json.data.filterOptions);
+                renderLocalVersionLegend(json.data.filterOptions && json.data.filterOptions.versions);
                 renderChart(json.data);
 
                 resetFilterBtn.style.display = hasActiveDimFilter() ? 'inline-flex' : 'none';
@@ -1175,6 +1276,7 @@
 
             const { total, items } = json.data;
             lastTotalUsers = total;
+            lastLoadedUsers = items || [];
             const totalPages = Math.max(1, Math.ceil(total / pageSize));
             if (currentPage > totalPages) currentPage = totalPages;
 
@@ -1185,7 +1287,7 @@
             nextPageBtn.disabled = currentPage >= totalPages;
 
             if (!items || items.length === 0) {
-                tableBody.innerHTML = `<tr><td colspan="11" style="text-align:center;padding:36px;color:#94a3b8;">当前周期及筛选条件下暂无活跃用户记录</td></tr>`;
+                tableBody.innerHTML = `<tr><td colspan="14" style="text-align:center;padding:36px;color:#94a3b8;">当前周期及筛选条件下暂无活跃用户记录</td></tr>`;
                 return;
             }
 
@@ -1195,34 +1297,108 @@
                 const daysText = currentPeriodMode === 'dau'
                     ? '1 天'
                     : `${u.activeDays} / ${currentRange.daysCount} 天`;
+                const gradeText = formatGradeLocal(u.grade);
+                const verStr = (u.appVersion || '-').trim() || '-';
+                const verBadgeCls = getLocalVersionBadgeClass(verStr);
+                const hasLocation = u.latitude !== null && u.latitude !== undefined && u.longitude !== null && u.longitude !== undefined && !isNaN(Number(u.latitude)) && !isNaN(Number(u.longitude));
+                const deviceTitle = (u.deviceName || '-') + (u.deviceId && u.deviceId !== '-' ? `\n设备ID: ${u.deviceId}` : '');
+
                 return `
-                    <tr>
+                    <tr data-local-idx="${idx}" style="cursor: pointer;">
                         <td style="text-align:center;">${rowNum}</td>
                         <td><code>${escapeHtml(u.loginName)}</code></td>
                         <td><strong>${escapeHtml(u.nickName)}</strong></td>
                         <td>${escapeHtml(u.schoolName)}</td>
                         <td>${escapeHtml(u.teacherName)}</td>
+                        <td style="text-align:center;">${escapeHtml(gradeText)}</td>
                         <td style="text-align:center;">${escapeHtml(u.serviceName)}</td>
-                        <td style="text-align:center;">${escapeHtml(u.appVersion)}</td>
                         <td style="text-align:center;">
+                            <span class="dau-version-badge ${verBadgeCls}" data-version="${escapeHtml(verStr)}" title="版本号: ${escapeHtml(verStr)} (点击快捷筛选)">${escapeHtml(verStr)}</span>
+                        </td>
+                        <td class="dau-device-cell" title="${escapeHtml(deviceTitle)}">${escapeHtml(u.deviceName || '-')}</td>
+                        <td style="text-align:center;"><span class="dau-os-badge">${escapeHtml(u.phonePlatform || '-')}</span></td>
+                        <td style="text-align:center;" title="首次活跃日：${escapeHtml(u.firstActiveDate || '-')}">
                             <span class="active-days-pill ${highClass}">${daysText}</span>
                         </td>
-                        <td style="text-align:center;">${escapeHtml(u.firstActiveDate || '-')}</td>
-                        <td style="text-align:center;">${escapeHtml(formatDateTime(u.lastActiveAt))}</td>
+                        <td style="text-align:center;"><span class="dau-time-badge">${escapeHtml(formatDateTime(u.lastActiveAt))}</span></td>
                         <td style="text-align:center;">
-                            <button type="button" class="local-btn outline small local-investigate-btn" data-account="${escapeHtml(u.loginName)}" data-date="${escapeHtml(u.rangeLastDate || currentRange.endDate)}">排查</button>
+                            ${hasLocation ? `
+                                <button type="button" class="dau-loc-tag-btn" data-local-action="locateMap" data-local-idx="${idx}" title="点击在地图上查看位置：${Number(u.latitude).toFixed(6)}, ${Number(u.longitude).toFixed(6)}">
+                                    <svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor">
+                                        <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/>
+                                    </svg>
+                                    <span>定位</span>
+                                </button>
+                            ` : '<span style="color: #94a3b8; font-size: 13px;">-</span>'}
+                        </td>
+                        <td style="text-align:center;">
+                            <div class="dau-actions-cell">
+                                <button type="button" class="dau-detail-btn" data-local-action="viewDetail" data-local-idx="${idx}" title="点击查看用户详细档案">详情</button>
+                                <button type="button" class="dau-action-btn local-investigate-btn" data-local-action="investigate" data-account="${escapeHtml(u.loginName)}" data-date="${escapeHtml(u.rangeLastDate || currentRange.endDate)}" title="前往排查单用户日志">排查 →</button>
+                            </div>
                         </td>
                     </tr>
                 `;
             }).join('');
 
+            tableBody.querySelectorAll('.dau-version-badge').forEach(badge => {
+                badge.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    const ver = badge.getAttribute('data-version');
+                    if (!ver) return;
+                    versionSelect.value = (versionSelect.value === ver) ? 'all' : ver;
+                    currentPage = 1;
+                    loadLocalDashboard();
+                });
+            });
+
+            tableBody.querySelectorAll('button[data-local-action="locateMap"]').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    const idx = Number(btn.getAttribute('data-local-idx'));
+                    const u = lastLoadedUsers[idx];
+                    if (u && u.latitude != null && u.longitude != null && window.MapHelper) {
+                        window.MapHelper.openSingleStudentMap({
+                            studentName: u.nickName || u.loginName || '学生',
+                            loginName: u.loginName || '-',
+                            schoolName: u.schoolName || '-',
+                            latitude: Number(u.latitude),
+                            longitude: Number(u.longitude),
+                            updateTime: u.lastActiveAt || '-'
+                        });
+                    }
+                });
+            });
+
+            tableBody.querySelectorAll('button[data-local-action="viewDetail"]').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    const idx = Number(btn.getAttribute('data-local-idx'));
+                    const u = lastLoadedUsers[idx];
+                    if (u && typeof window.openDauUserInfoModal === 'function') {
+                        window.openDauUserInfoModal(toModalUserItem(u));
+                    }
+                });
+            });
+
             tableBody.querySelectorAll('.local-investigate-btn').forEach(btn => {
-                btn.addEventListener('click', () => {
+                btn.addEventListener('click', (e) => {
+                    e.stopPropagation();
                     const acc = btn.getAttribute('data-account');
                     const dt = btn.getAttribute('data-date');
                     if (dt && legacyDateInput) legacyDateInput.value = dt;
                     if (typeof window.navigateToSingleQueryFromDau === 'function') {
                         window.navigateToSingleQueryFromDau(acc);
+                    }
+                });
+            });
+
+            tableBody.querySelectorAll('tr[data-local-idx]').forEach(tr => {
+                tr.addEventListener('click', () => {
+                    const idx = Number(tr.getAttribute('data-local-idx'));
+                    const u = lastLoadedUsers[idx];
+                    if (u && typeof window.openDauUserInfoModal === 'function') {
+                        window.openDauUserInfoModal(toModalUserItem(u));
                     }
                 });
             });
@@ -1576,6 +1752,35 @@
                 if (lastOverviewData) renderChart(lastOverviewData);
             });
         });
+
+        if (localOpenSchoolMapBtn) {
+            localOpenSchoolMapBtn.addEventListener('click', async () => {
+                if (!window.MapHelper) return;
+                try {
+                    const params = new URLSearchParams({
+                        startDate: currentRange.startDate,
+                        endDate: currentRange.endDate,
+                        schoolId: schoolSelect.value || 'all',
+                        version: versionSelect.value || 'all',
+                        serviceName: cardSelect.value || 'all',
+                        search: (searchInput.value || '').trim(),
+                        limit: '2000',
+                        offset: '0'
+                    });
+                    if (selectedTimeSlot !== null) {
+                        params.set('timeSlot', String(selectedTimeSlot));
+                    }
+                    const resp = await fetch(`/api/metrics/users?${params.toString()}`, { cache: 'no-store' });
+                    const json = await resp.json();
+                    const mapItems = (json && json.ok && json.data && json.data.items ? json.data.items : lastLoadedUsers).map(toModalUserItem);
+                    window.MapHelper.openSchoolDauMap(mapItems, {
+                        dateStr: currentRange.title || currentRange.endDate || '当前周期'
+                    });
+                } catch (err) {
+                    showToast('加载学校门店地图数据失败：' + err.message);
+                }
+            });
+        }
 
         resetFilterBtn.addEventListener('click', () => {
             schoolSelect.value = 'all';

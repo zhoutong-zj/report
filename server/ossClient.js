@@ -157,10 +157,21 @@ function parseListBucketXml(xml) {
 }
 
 function formatGrade(rawGrade) {
-    if (!rawGrade || rawGrade === '-') return '-';
+    if (!rawGrade && rawGrade !== 0) return '-';
     const s = String(rawGrade).trim();
-    if (!s) return '-';
-    return s;
+    if (!s || s === '-') return '-';
+    const gradeMap = {
+        onegrade: '一年级', twograde: '二年级', threegrade: '三年级',
+        fourgrade: '四年级', fivegrade: '五年级', sixgrade: '六年级',
+        sevengrade: '七年级', eightgrade: '八年级', ninegrade: '九年级',
+        grade1: '一年级', grade2: '二年级', grade3: '三年级',
+        grade4: '四年级', grade5: '五年级', grade6: '六年级',
+        grade7: '七年级', grade8: '八年级', grade9: '九年级',
+        '1': '一年级', '2': '二年级', '3': '三年级',
+        '4': '四年级', '5': '五年级', '6': '六年级',
+        '7': '七年级', '8': '八年级', '9': '九年级'
+    };
+    return gradeMap[s.toLowerCase()] || s;
 }
 
 function hashString(str) {

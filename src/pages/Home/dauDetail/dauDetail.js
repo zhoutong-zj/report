@@ -2446,6 +2446,10 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
+    // Expose helpers so Local SQLite Mode can reuse the exact same modal & version badge colors
+    window.openDauUserInfoModal = openUserInfoModal;
+    window.getDauVersionBadgeClass = getVersionBadgeClass;
+
     // Initial load
     loadData(needForceRefreshDau);
 

@@ -941,8 +941,8 @@ function queryUsers({
             COALESCE(u.device_name, MAX(a.device_name)) AS deviceName,
             COALESCE(u.device_id, MAX(a.device_id)) AS deviceId,
             COALESCE(u.phone_platform, MAX(a.phone_platform)) AS phonePlatform,
-            u.latitude AS latitude,
-            u.longitude AS longitude,
+            COALESCE(MAX(a.latitude), u.latitude) AS latitude,
+            COALESCE(MAX(a.longitude), u.longitude) AS longitude,
             COALESCE(u.last_oss_key, MAX(a.oss_key)) AS ossKey
         FROM user_daily_activity a
         LEFT JOIN users u ON u.login_name = a.login_name
