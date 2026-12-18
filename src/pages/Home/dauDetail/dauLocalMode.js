@@ -126,6 +126,8 @@
         let lastLoadedUsers = [];
         let lastOverviewData = null;
         let mainChart = null;
+        let mainChartTheme = null;
+        let lastChartSignature = '';
         let syncPollTimer = null;
         let autoSyncTimer = null;
         let currentSyncSilent = false;
@@ -904,10 +906,30 @@
             const colors = window.ThemeManager ? window.ThemeManager.getChartTheme(theme) : {};
             const isDark = theme === 'dark';
 
-            if (mainChart && !mainChart.isDisposed()) {
-                mainChart.dispose();
+            // 仅在首次初始化或主题切换时重建 ECharts 实例；常规数据更新直接复用实例平滑过渡，避免闪动重绘
+            const needReinit = !mainChart || mainChart.isDisposed() || mainChartTheme !== theme;
+            if (needReinit) {
+                if (mainChart && !mainChart.isDisposed()) {
+                    mainChart.dispose();
+                }
+                mainChart = echarts.init(mainChartDom, isDark ? 'dark' : null);
+                mainChartTheme = theme;
+                lastChartSignature = '';
+            } else {
+                mainChart.off('click');
             }
-            mainChart = echarts.init(mainChartDom, isDark ? 'dark' : null);
+
+            // 如果当前展示的图表数据与上次完全一致（例如后台同步了今天，但当前看的是昨天），跳过重复渲染
+            const sigPayload = currentChartTab === 'school'
+                ? { tab: 'school', theme, sel: schoolSelect.value, data: data.schoolBreakdown }
+                : currentChartTab === 'timeline'
+                    ? { tab: 'timeline', theme, sel: selectedTimeSlot, data: data.timelineBreakdown }
+                    : currentChartTab === 'trend'
+                        ? { tab: 'trend', theme, mode: currentPeriodMode, s: currentRange.startDate, e: currentRange.endDate, data: data.trend }
+                        : { tab: 'freq', theme, data: data.frequencyBreakdown };
+            const nextSignature = JSON.stringify(sigPayload);
+            const isSameData = !needReinit && nextSignature === lastChartSignature;
+            lastChartSignature = nextSignature;
 
             let option = null;
 
@@ -1247,7 +1269,9 @@
                 };
             }
 
-            mainChart.setOption(option);
+            if (!isSameData && option) {
+                mainChart.setOption(option, { notMerge: true });
+            }
         }
 
         async function loadLocalUsers() {

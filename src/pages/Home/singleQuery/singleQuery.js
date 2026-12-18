@@ -96,6 +96,7 @@ class UserListApp {
         this.setDefaultUsername();  // 设置默认查询账号
         this.loadUsernameHistory(); // 加载并渲染历史查询账号
         this.restoreData();         // 从sessionStorage恢复上次查询的数据及条件
+        this.updateAudioVideoExportBtnVisibility(); // 根据当前异常类型控制音视频评测导出按钮显隐
         this.checkBackBtnVisibility(); // 检查是否需要显示返回日活详情按钮
 
         // 同步父级框架中的左侧导航高亮为“单个查询”
@@ -114,6 +115,7 @@ class UserListApp {
             // 重置异常类型为“全部”，避免沿用之前筛选的单个类型导致查询不全
             this.currentFilters.exceptionType = 'all';
             document.getElementById('exceptionType').value = 'all';
+            this.updateAudioVideoExportBtnVisibility();
 
             if (autoSearchDate) {
                 sessionStorage.removeItem('autoSearchDate');
@@ -461,6 +463,12 @@ class UserListApp {
             exportExcelBtn.addEventListener('click', () => this.exportToExcel());
         }
 
+        // 绑定音视频测试评测数据导出按钮点击事件
+        const exportAudioVideoEvalBtn = document.getElementById('exportAudioVideoEvalBtn');
+        if (exportAudioVideoEvalBtn) {
+            exportAudioVideoEvalBtn.addEventListener('click', () => this.exportAudioVideoEvalToExcel());
+        }
+
         // 绑定删除个人数据按钮点击事件
         const deleteUserDataBtn = document.getElementById('deleteUserDataBtn');
         if (deleteUserDataBtn) {
@@ -547,6 +555,7 @@ class UserListApp {
         // 监听异常类型下拉框变动，实时更新过滤条件并立即本地应用过滤
         exceptionTypeSelect.addEventListener('change', (e) => {
             this.currentFilters.exceptionType = e.target.value;
+            this.updateAudioVideoExportBtnVisibility();
             this.applyFilter();
             this.saveData();
         });
@@ -1560,9 +1569,20 @@ class UserListApp {
     }
 
     /**
+     * 控制“导出评测数据”按钮的显隐（仅在选择“音视频测试”类型时显示）
+     */
+    updateAudioVideoExportBtnVisibility() {
+        const btn = document.getElementById('exportAudioVideoEvalBtn');
+        if (!btn) return;
+        const isAudioVideoTest = this.currentFilters.exceptionType === 'audioVideoTest';
+        btn.style.display = isAudioVideoTest ? 'inline-flex' : 'none';
+    }
+
+    /**
      * 按照用户选择的异常类型对本地已拉取的数据进行过滤并调用渲染
      */
     applyFilter() {
+        this.updateAudioVideoExportBtnVisibility();
         const { exceptionType } = this.currentFilters;
         if (exceptionType === 'all' || !exceptionType) {
             // 显示全部数据
@@ -1791,6 +1811,210 @@ class UserListApp {
             XLSX.writeFile(wb, filename);
         } else {
             // 降级方案：导出带 UTF-8 BOM 的 CSV 文件（Excel 双击直接打开不乱码）
+            this.exportToCsvFallback(headers, rows, filename.replace('.xlsx', '.csv'));
+        }
+    }
+
+    /**
+     * 解析音视频测试 errorData 字段中的单词及各评测引擎数据
+     * 示例格式：
+     * 模式: 推流评测(纯数据流), 单词: stay (ID: 7), 先声: 100分, 驰声: 100分, 讯飞: 94分, 自研: 99分 (全量收集)。音素明细: [先声] s:100分, t:100分, eɪ:100分 | [驰声] s:100分, t:100分, ey:100分 | [讯飞] s:82分, t:100分, eh:97分 | [自研] s:99分, t:100分, ey:100分
+     */
+    parseAudioVideoEvalErrorData(rawErrorData) {
+        let text = '';
+        if (rawErrorData !== undefined && rawErrorData !== null) {
+            if (typeof rawErrorData === 'string') {
+                text = rawErrorData.trim();
+                if ((text.startsWith('"') && text.endsWith('"')) || (text.startsWith('{') && text.endsWith('}'))) {
+                    try {
+                        const parsed = JSON.parse(text);
+                        if (typeof parsed === 'string') {
+                            text = parsed.trim();
+                        } else if (parsed && typeof parsed === 'object') {
+                            text = String(parsed.errorData || parsed.message || parsed.msg || text).trim();
+                        }
+                    } catch (_) { }
+                }
+            } else if (typeof rawErrorData === 'object') {
+                text = String(rawErrorData.errorData || rawErrorData.message || rawErrorData.msg || JSON.stringify(rawErrorData)).trim();
+            } else {
+                text = String(rawErrorData).trim();
+            }
+        }
+
+        const result = {
+            mode: '',
+            word: '',
+            wordId: '',
+            remark: '',
+            engineScores: {},
+            enginePhonemes: {},
+            engineOrder: [],
+            rawText: text
+        };
+
+        if (!text) return result;
+
+        const addEngine = (name) => {
+            if (name && !result.engineOrder.includes(name)) {
+                result.engineOrder.push(name);
+            }
+        };
+
+        // 拆分为头部汇总信息和音素明细两部分
+        const phonemeSplit = text.split(/(?:[。.]\s*)?音素明细\s*[:：]\s*/);
+        const summaryPart = (phonemeSplit[0] || '').replace(/[。.]\s*$/, '').trim();
+        const phonemePart = phonemeSplit.length > 1 ? phonemeSplit.slice(1).join('音素明细: ').trim() : '';
+
+        // 1. 解析汇总部分：模式、单词(ID)、各评测引擎得分及备注
+        if (summaryPart) {
+            const segments = summaryPart.split(/[,，]\s*(?=[^,，()（）]+?[:：])/);
+            segments.forEach(segment => {
+                const seg = segment.trim();
+                if (!seg) return;
+                const colonIdx = seg.search(/[:：]/);
+                if (colonIdx === -1) return;
+
+                const key = seg.slice(0, colonIdx).trim();
+                let val = seg.slice(colonIdx + 1).trim();
+                if (!key) return;
+
+                if (key === '模式') {
+                    result.mode = val;
+                } else if (key === '单词' || key === '句子' || key === '文本' || key === '内容') {
+                    const idMatch = val.match(/^(.*?)\s*[(（]\s*ID\s*[:：]\s*([^)）]+)\s*[)）]$/i);
+                    if (idMatch) {
+                        result.word = idMatch[1].trim();
+                        result.wordId = idMatch[2].trim();
+                    } else {
+                        result.word = val;
+                    }
+                } else {
+                    // 提取尾部括号备注，例如 "(全量收集)"
+                    const remarkMatch = val.match(/^(.*?)\s*[(（]([^)）]+)[)）]$/);
+                    if (remarkMatch && remarkMatch[1].trim()) {
+                        val = remarkMatch[1].trim();
+                        const remarkText = remarkMatch[2].trim();
+                        if (remarkText) {
+                            result.remark = result.remark ? `${result.remark}; ${remarkText}` : remarkText;
+                        }
+                    }
+
+                    const scoreMatch = val.match(/^(-?\d+(?:\.\d+)?)\s*分?$/);
+                    result.engineScores[key] = scoreMatch ? Number(scoreMatch[1]) : val;
+                    addEngine(key);
+                }
+            });
+        }
+
+        // 2. 解析音素明细部分：按 | 分隔各评测引擎的音素得分
+        if (phonemePart) {
+            const chunks = phonemePart.split(/\s*\|\s*/);
+            chunks.forEach(chunk => {
+                const trimmed = chunk.trim();
+                if (!trimmed) return;
+                const match = trimmed.match(/^[\[【]([^\]】]+)[\]】]\s*(.*)$/);
+                if (match) {
+                    const engineName = match[1].trim();
+                    const detail = match[2].trim();
+                    if (engineName) {
+                        result.enginePhonemes[engineName] = detail;
+                        addEngine(engineName);
+                    }
+                }
+            });
+        }
+
+        return result;
+    }
+
+    /**
+     * 导出音视频测试各评测引擎对比数据为 Excel 表格
+     * 前面放单词及单词ID，后面放各个评测引擎获得的得分与音素明细
+     */
+    exportAudioVideoEvalToExcel() {
+        const { username, date } = this.currentFilters;
+        const exportList = (this.allData || []).filter(item => {
+            const itemType = item.exceptionType || reportTypeMapping[item.reportType] || item.sourceExceptionType;
+            return itemType === 'audioVideoTest';
+        });
+
+        if (!exportList || exportList.length === 0) {
+            alert('当前没有可导出的音视频测试数据，请先搜索数据！');
+            return;
+        }
+
+        const parsedItems = exportList.map(item => ({
+            item,
+            parsed: this.parseAudioVideoEvalErrorData(item.errorData)
+        }));
+
+        // 固定优先展示常用四个评测引擎，并自动兼容动态新增的其他评测引擎
+        const defaultEngines = ['先声', '驰声', '讯飞', '自研'];
+        const engines = [...defaultEngines];
+        parsedItems.forEach(({ parsed }) => {
+            parsed.engineOrder.forEach(engineName => {
+                if (engineName && !engines.includes(engineName)) {
+                    engines.push(engineName);
+                }
+            });
+        });
+
+        // 表头：前面放单词，后面放各个评测引擎的得分及音素明细，再附带模式与基础信息
+        const headers = [
+            '单词',
+            '单词ID',
+            ...engines.map(e => `${e}(分)`),
+            ...engines.map(e => `${e}音素明细`),
+            '评测模式',
+            '备注',
+            '评测时间',
+            '学生姓名',
+            '原始errorData'
+        ];
+
+        const rows = parsedItems.map(({ item, parsed }) => {
+            const studentInfo = item.studentInfo || {};
+            const studentName = item.nickName || studentInfo.nickName || studentInfo.name || item.studentName || item.name || '-';
+            const evalTime = this.formatReportTime(item.errorTime || item.happenTime || item.reportTime || item.time || '-');
+
+            return [
+                parsed.word || '-',
+                parsed.wordId || '-',
+                ...engines.map(e => (parsed.engineScores[e] !== undefined ? parsed.engineScores[e] : '-')),
+                ...engines.map(e => (parsed.enginePhonemes[e] !== undefined && parsed.enginePhonemes[e] !== '' ? parsed.enginePhonemes[e] : '-')),
+                parsed.mode || '-',
+                parsed.remark || '-',
+                evalTime,
+                studentName,
+                parsed.rawText || '-'
+            ];
+        });
+
+        const dateStr = date || new Date().toISOString().split('T')[0];
+        const userStr = username ? `_${username}` : '';
+        const filename = `音视频评测数据_${dateStr}${userStr}.xlsx`;
+
+        if (typeof XLSX !== 'undefined') {
+            const data = [headers, ...rows];
+            const ws = XLSX.utils.aoa_to_sheet(data);
+
+            ws['!cols'] = [
+                { wch: 18 }, // 单词
+                { wch: 10 }, // 单词ID
+                ...engines.map(() => ({ wch: 12 })), // 各引擎得分
+                ...engines.map(() => ({ wch: 32 })), // 各引擎音素明细
+                { wch: 22 }, // 评测模式
+                { wch: 14 }, // 备注
+                { wch: 24 }, // 评测时间
+                { wch: 16 }, // 学生姓名
+                { wch: 60 }  // 原始errorData
+            ];
+
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, '音视频评测数据');
+            XLSX.writeFile(wb, filename);
+        } else {
             this.exportToCsvFallback(headers, rows, filename.replace('.xlsx', '.csv'));
         }
     }
