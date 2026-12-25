@@ -6,6 +6,7 @@ const exceptionTypeMapping = {
     'platformException': 'platform_error', // 平台异常
     'otherException': 'other_error',       // 其他异常
     'evaluationException': 'evaluation_error', // 评测异常
+    'evaluationZeroScore': 'evaluation_zero_score', // 评测0分
     'audioVideoException': 'audio_video_error', // 音视频异常
     'audioVideoTest': 'audio_video_test',  // 音视频测试
     'networkException': 'network_error'    // 网络异常
@@ -19,6 +20,7 @@ const exceptionTypeNames = {
     'platformException': '平台异常',
     'otherException': '其他异常',
     'evaluationException': '评测异常',
+    'evaluationZeroScore': '评测0分',
     'audioVideoException': '音视频异常',
     'audioVideoTest': '音视频测试',
     'networkException': '网络异常'
@@ -32,6 +34,7 @@ const exceptionTypeColors = {
     'platformException': '#f5a623',    // 橙色系
     'otherException': '#909090',       // 灰色系
     'evaluationException': '#48e59e',   // 绿色系
+    'evaluationZeroScore': '#ec4899',   // 玫红色系
     'audioVideoException': '#ab47bc',   // 紫色系
     'audioVideoTest': '#2196f3',       // 蓝色系
     'networkException': '#00bcd4'      // 青色系
@@ -48,13 +51,14 @@ const reportTypeMapping = {
     4: 'audioVideoException',
     5: 'audioVideoException',
     6: 'audioVideoTest',
-    7: 'networkException'
+    7: 'networkException',
+    8: 'evaluationZeroScore'
 };
 
 /**
  * 所有合法的异常类型数组
  */
-const allExceptionTypes = ['dataException', 'platformException', 'otherException', 'evaluationException', 'audioVideoException', 'audioVideoTest', 'networkException'];
+const allExceptionTypes = ['dataException', 'platformException', 'otherException', 'evaluationException', 'evaluationZeroScore', 'audioVideoException', 'audioVideoTest', 'networkException'];
 
 // HTML 转义工具方法
 function escapeHtml(str) {
@@ -153,6 +157,11 @@ class UserListApp {
         popover.addEventListener('mouseleave', () => {
             this.scheduleHidePopover();
         });
+
+        // 页面滚动时隐藏弹框
+        window.addEventListener('scroll', () => {
+            this.hideErrorPopover();
+        }, { passive: true });
 
         // 关闭按钮
         if (closeBtn) {
@@ -835,103 +844,125 @@ class UserListApp {
      */
     async fetchDataWithOss(client, prefix, exceptionType) {
         try {
-            const result = await client.list({
-                prefix: prefix,
-                'max-keys': 100
-            });
-            const objects = result.objects || [];
+            let objects = [];
+            let marker = null;
+            do {
+                const listParams = {
+                    prefix: prefix,
+                    'max-keys': 1000
+                };
+                if (marker) listParams.marker = marker;
+                const result = await client.list(listParams);
+                if (result.objects && result.objects.length > 0) {
+                    objects = objects.concat(result.objects);
+                }
+                const nextMarker = result.isTruncated ? result.nextMarker : null;
+                marker = (nextMarker && nextMarker !== marker) ? nextMarker : null;
+            } while (marker);
 
-            // 并发获取所有对象内容并解析
-            const fetchPromises = objects.map(async (obj) => {
-                try {
-                    const fileName = obj.name.split('/').pop(); // 提取文件名如 "1.json" 或 "crash_1.txt"
-                    const isTxtFile = fileName.endsWith('.txt');
-                    const isJsonFile = fileName.endsWith('.json');
-                    const fileSize = obj.size !== undefined ? obj.size : 0;
+            objects = objects.filter(obj => obj && obj.name && !obj.name.endsWith('/'));
 
-                    if (isTxtFile) {
-                        const parts = obj.name.split('/');
-                        const userName = parts[3] || '';
+            // 限制并发数获取所有对象内容并解析，避免海量文件时触发浏览器资源或 OSS 限流
+            const concurrency = 20;
+            let nextIndex = 0;
+            const fetchWorker = async () => {
+                while (nextIndex < objects.length) {
+                    const obj = objects[nextIndex++];
+                    try {
+                        const fileName = obj.name.split('/').pop(); // 提取文件名如 "1.json" 或 "crash_1.txt"
+                        const isTxtFile = fileName.endsWith('.txt');
+                        const isJsonFile = fileName.endsWith('.json');
+                        const fileSize = obj.size !== undefined ? obj.size : 0;
 
-                        let index = 0;
-                        let reportTime = '';
-                        if (fileName.startsWith('crash_')) {
-                            const timePart = fileName.replace('crash_', '').replace('.txt', '');
-                            reportTime = timePart;
-                            index = parseInt(timePart) || 0;
-                        }
+                        if (isTxtFile) {
+                            const parts = obj.name.split('/');
+                            const userName = parts[3] || '';
 
-                        let errorTime = '-';
-                        if (reportTime) {
-                            errorTime = this.formatReportTime(reportTime);
-                        }
-
-                        this.allData.push({
-                            userId: userName,
-                            nickName: '-',
-                            loginName: userName,
-                            errorTime: errorTime,
-                            reportTime: reportTime,
-                            sourceExceptionType: exceptionType,
-                            index: index,
-                            isTxtOnly: true,
-                            fileSize: fileSize,
-                            size: fileSize
-                        });
-                        return;
-                    }
-
-                    // 提取索引号
-                    let index = 0;
-                    if (isJsonFile) {
-                        index = parseInt(fileName.replace('.json', '')) || 0;
-                    }
-
-                    const res = await client.get(obj.name);
-                    const text = res.content ? res.content.toString() : '';
-
-                    // 检查内容是否为空
-                    if (!text || text.trim() === '') {
-                        console.log('文件内容为空，跳过:', obj.name);
-                        return;
-                    }
-
-                    // .txt 和 .json 文件都使用 JSON 解析
-                    const data = JSON.parse(text);
-                    if (data && (Array.isArray(data) ? data.length > 0 : Object.keys(data).length > 0)) {
-                        const items = Array.isArray(data) ? data : [data];
-                        const pathParts = obj.name.split('/');
-                        const currentUserName = pathParts[3] || this.currentFilters.username || '';
-                        const currentFileName = pathParts[pathParts.length - 1] || '';
-                        items.forEach(item => {
-                            let itemTime = item.errorTime || item.happenTime || item.time || '';
-                            if (!itemTime && item.reportTime) {
-                                itemTime = item.reportTime;
+                            let index = 0;
+                            let reportTime = '';
+                            if (fileName.startsWith('crash_')) {
+                                const timePart = fileName.replace('crash_', '').replace('.txt', '');
+                                reportTime = timePart;
+                                index = parseInt(timePart) || 0;
                             }
-                            const formattedTime = this.formatReportTime(itemTime);
-                            const studentInfo = item.studentInfo || {};
-                            const resolvedLogin = item.loginName || studentInfo.loginName || item.userId || currentUserName;
+
+                            let errorTime = '-';
+                            if (reportTime) {
+                                errorTime = this.formatReportTime(reportTime);
+                            }
+
                             this.allData.push({
-                                ...item,
-                                ossKey: obj.name,
-                                loginName: resolvedLogin,
-                                userId: item.userId || studentInfo.id || studentInfo.userId || currentUserName,
-                                fileName: item.fileName || currentFileName,
-                                searchUsername: currentUserName,
+                                userId: userName,
+                                nickName: '-',
+                                loginName: userName,
+                                errorTime: errorTime,
+                                reportTime: reportTime,
                                 sourceExceptionType: exceptionType,
                                 index: index,
-                                fileSize: fileSize || text.length,
-                                size: fileSize || text.length,
-                                errorTime: formattedTime || itemTime || ''
+                                isTxtOnly: true,
+                                fileSize: fileSize,
+                                size: fileSize
                             });
-                        });
-                    }
-                } catch (e) {
-                    console.error('获取或解析 OSS 文件失败:', obj.name, e);
-                }
-            });
+                            continue;
+                        }
 
-            await Promise.all(fetchPromises);
+                        // 提取索引号
+                        let index = 0;
+                        if (isJsonFile) {
+                            index = parseInt(fileName.replace('.json', '')) || 0;
+                        }
+
+                        const res = await client.get(obj.name);
+                        const text = res.content ? res.content.toString() : '';
+
+                        // 检查内容是否为空
+                        if (!text || text.trim() === '') {
+                            console.log('文件内容为空，跳过:', obj.name);
+                            continue;
+                        }
+
+                        // .txt 和 .json 文件都使用 JSON 解析
+                        const data = JSON.parse(text);
+                        if (data && (Array.isArray(data) ? data.length > 0 : Object.keys(data).length > 0)) {
+                            const items = Array.isArray(data) ? data : [data];
+                            const pathParts = obj.name.split('/');
+                            const currentUserName = pathParts[3] || this.currentFilters.username || '';
+                            const currentFileName = pathParts[pathParts.length - 1] || '';
+                            items.forEach(item => {
+                                let itemTime = item.errorTime || item.happenTime || item.time || '';
+                                if (!itemTime && item.reportTime) {
+                                    itemTime = item.reportTime;
+                                }
+                                const formattedTime = this.formatReportTime(itemTime);
+                                const studentInfo = item.studentInfo || {};
+                                const resolvedLogin = item.loginName || studentInfo.loginName || item.userId || currentUserName;
+                                this.allData.push({
+                                    ...item,
+                                    ossKey: obj.name,
+                                    loginName: resolvedLogin,
+                                    userId: item.userId || studentInfo.id || studentInfo.userId || currentUserName,
+                                    fileName: item.fileName || currentFileName,
+                                    searchUsername: currentUserName,
+                                    sourceExceptionType: exceptionType,
+                                    index: index,
+                                    fileSize: fileSize || text.length,
+                                    size: fileSize || text.length,
+                                    errorTime: formattedTime || itemTime || ''
+                                });
+                            });
+                        }
+                    } catch (e) {
+                        console.error('获取或解析 OSS 文件失败:', obj.name, e);
+                    }
+                }
+            };
+
+            const workers = [];
+            const workerCount = Math.min(concurrency, objects.length);
+            for (let i = 0; i < workerCount; i++) {
+                workers.push(fetchWorker());
+            }
+            await Promise.all(workers);
         } catch (error) {
             console.error('OSS client listObjects 错误，降级回退至公共链接拉取:', error);
             await this.fetchDataWithPublicFallback(prefix, exceptionType);
@@ -943,33 +974,54 @@ class UserListApp {
      */
     async fetchDataWithPublicFallback(prefix, exceptionType) {
         try {
-            const listUrl = `https://zhongtai-prod.oss-cn-shanghai.aliyuncs.com/?prefix=${encodeURIComponent(prefix)}`;
-            const response = await fetch(listUrl);
-            if (!response.ok) {
-                console.error(`列出公共 OSS 目录失败: ${listUrl}`);
-                return;
-            }
-            const text = await response.text();
-            const parser = new DOMParser();
-            const xmlDoc = parser.parseFromString(text, 'text/xml');
-            const contents = xmlDoc.getElementsByTagName('Contents');
-
             const jsonFiles = [];
             const txtFiles = [];
-            for (let i = 0; i < contents.length; i++) {
-                const keyEl = contents[i].getElementsByTagName('Key')[0];
-                const sizeEl = contents[i].getElementsByTagName('Size')[0];
-                const sizeVal = sizeEl ? (parseInt(sizeEl.textContent) || 0) : 0;
+            let marker = '';
+            let isTruncated = false;
 
-                if (keyEl) {
-                    const key = keyEl.textContent;
-                    if (key.endsWith('.json')) {
-                        jsonFiles.push({ key, size: sizeVal });
-                    } else if (key.endsWith('.txt')) {
-                        txtFiles.push({ key, size: sizeVal });
+            do {
+                let listUrl = `https://zhongtai-prod.oss-cn-shanghai.aliyuncs.com/?prefix=${encodeURIComponent(prefix)}&max-keys=1000`;
+                if (marker) {
+                    listUrl += `&marker=${encodeURIComponent(marker)}`;
+                }
+                const response = await fetch(listUrl);
+                if (!response.ok) {
+                    console.error(`列出公共 OSS 目录失败: ${listUrl}`);
+                    break;
+                }
+                const text = await response.text();
+                const parser = new DOMParser();
+                const xmlDoc = parser.parseFromString(text, 'text/xml');
+                const contents = xmlDoc.getElementsByTagName('Contents');
+
+                let lastKey = '';
+                for (let i = 0; i < contents.length; i++) {
+                    const keyEl = contents[i].getElementsByTagName('Key')[0];
+                    const sizeEl = contents[i].getElementsByTagName('Size')[0];
+                    const sizeVal = sizeEl ? (parseInt(sizeEl.textContent) || 0) : 0;
+
+                    if (keyEl) {
+                        const key = keyEl.textContent;
+                        lastKey = key;
+                        if (key.endsWith('.json')) {
+                            jsonFiles.push({ key, size: sizeVal });
+                        } else if (key.endsWith('.txt')) {
+                            txtFiles.push({ key, size: sizeVal });
+                        }
                     }
                 }
-            }
+
+                const truncatedEl = xmlDoc.getElementsByTagName('IsTruncated')[0];
+                const nextMarkerEl = xmlDoc.getElementsByTagName('NextMarker')[0];
+                isTruncated = truncatedEl ? truncatedEl.textContent.trim().toLowerCase() === 'true' : false;
+                const nextMarker = (nextMarkerEl && nextMarkerEl.textContent) ? nextMarkerEl.textContent : lastKey;
+                if (isTruncated && nextMarker && nextMarker !== marker) {
+                    marker = nextMarker;
+                } else {
+                    marker = '';
+                    isTruncated = false;
+                }
+            } while (isTruncated);
 
             console.log(`公共目录列举到 ${jsonFiles.length} 个 JSON 文件, ${txtFiles.length} 个 TXT 文件`);
 
@@ -1006,55 +1058,65 @@ class UserListApp {
                 });
             });
 
-            // 处理 JSON 文件
-            const fetchPromises = jsonFiles.map(async (fileObj) => {
-                const fileUrl = `https://zhongtai-prod.oss-cn-shanghai.aliyuncs.com/${fileObj.key}`;
-                const fileName = fileObj.key.split('/').pop();
-                const index = parseInt(fileName.replace('.json', '')) || 0;
+            // 限制并发数处理 JSON 文件，避免海量文件时触发浏览器资源或 OSS 限流
+            const concurrency = 20;
+            let nextIndex = 0;
+            const fetchWorker = async () => {
+                while (nextIndex < jsonFiles.length) {
+                    const fileObj = jsonFiles[nextIndex++];
+                    const fileUrl = `https://zhongtai-prod.oss-cn-shanghai.aliyuncs.com/${fileObj.key}`;
+                    const fileName = fileObj.key.split('/').pop();
+                    const index = parseInt(fileName.replace('.json', '')) || 0;
 
-                try {
-                    const fileRes = await fetch(fileUrl);
-                    if (!fileRes.ok) return;
-                    const fileText = await fileRes.text();
-                    if (!fileText || fileText.trim() === '') return;
+                    try {
+                        const fileRes = await fetch(fileUrl);
+                        if (!fileRes.ok) continue;
+                        const fileText = await fileRes.text();
+                        if (!fileText || fileText.trim() === '') continue;
 
-                    const data = JSON.parse(fileText);
-                    const calcSize = fileObj.size || fileText.length;
-                    if (data && (Array.isArray(data) ? data.length > 0 : Object.keys(data).length > 0)) {
-                        const items = Array.isArray(data) ? data : [data];
-                        const pathParts = fileObj.key.split('/');
-                        const currentUserName = pathParts[3] || this.currentFilters.username || '';
-                        const currentFileName = pathParts[pathParts.length - 1] || '';
-                        items.forEach(item => {
-                            let itemTime = item.errorTime || item.happenTime || item.time || '';
-                            if (!itemTime && item.reportTime) {
-                                itemTime = item.reportTime;
-                            }
-                            const formattedTime = this.formatReportTime(itemTime);
-                            const studentInfo = item.studentInfo || {};
-                            const resolvedLogin = item.loginName || studentInfo.loginName || item.userId || currentUserName;
-                            this.allData.push({
-                                ...item,
-                                ossKey: fileObj.key,
-                                ossUrl: fileUrl,
-                                loginName: resolvedLogin,
-                                userId: item.userId || studentInfo.id || studentInfo.userId || currentUserName,
-                                fileName: item.fileName || currentFileName,
-                                searchUsername: currentUserName,
-                                sourceExceptionType: exceptionType,
-                                index: index,
-                                fileSize: calcSize,
-                                size: calcSize,
-                                errorTime: formattedTime || itemTime || ''
+                        const data = JSON.parse(fileText);
+                        const calcSize = fileObj.size || fileText.length;
+                        if (data && (Array.isArray(data) ? data.length > 0 : Object.keys(data).length > 0)) {
+                            const items = Array.isArray(data) ? data : [data];
+                            const pathParts = fileObj.key.split('/');
+                            const currentUserName = pathParts[3] || this.currentFilters.username || '';
+                            const currentFileName = pathParts[pathParts.length - 1] || '';
+                            items.forEach(item => {
+                                let itemTime = item.errorTime || item.happenTime || item.time || '';
+                                if (!itemTime && item.reportTime) {
+                                    itemTime = item.reportTime;
+                                }
+                                const formattedTime = this.formatReportTime(itemTime);
+                                const studentInfo = item.studentInfo || {};
+                                const resolvedLogin = item.loginName || studentInfo.loginName || item.userId || currentUserName;
+                                this.allData.push({
+                                    ...item,
+                                    ossKey: fileObj.key,
+                                    ossUrl: fileUrl,
+                                    loginName: resolvedLogin,
+                                    userId: item.userId || studentInfo.id || studentInfo.userId || currentUserName,
+                                    fileName: item.fileName || currentFileName,
+                                    searchUsername: currentUserName,
+                                    sourceExceptionType: exceptionType,
+                                    index: index,
+                                    fileSize: calcSize,
+                                    size: calcSize,
+                                    errorTime: formattedTime || itemTime || ''
+                                });
                             });
-                        });
+                        }
+                    } catch (e) {
+                        console.error('获取或解析公共 OSS 文件失败:', fileObj.key, e);
                     }
-                } catch (e) {
-                    console.error('获取或解析公共 OSS 文件失败:', fileObj.key, e);
                 }
-            });
+            };
 
-            await Promise.all(fetchPromises);
+            const workers = [];
+            const workerCount = Math.min(concurrency, jsonFiles.length);
+            for (let i = 0; i < workerCount; i++) {
+                workers.push(fetchWorker());
+            }
+            await Promise.all(workers);
         } catch (error) {
             console.error('公共 OSS 目录拉取失败:', error);
         }
@@ -1317,6 +1379,7 @@ class UserListApp {
         }
 
         // 循环遍历渲染数据行
+        const fragment = document.createDocumentFragment();
         sortedData.forEach((item, index) => {
             const tr = document.createElement('tr');
             tr.style.cursor = 'pointer';
@@ -1393,11 +1456,6 @@ class UserListApp {
                 }
                 this.scheduleHidePopover();
             });
-
-            // 页面滚动时隐藏弹框
-            window.addEventListener('scroll', () => {
-                this.hideErrorPopover();
-            }, { passive: true });
 
             // 计算当前行数据的异常类型（依次取 exceptionType、reportType映射值、sourceExceptionType，缺省为 otherException）
             const exceptionType = item.exceptionType || reportTypeMapping[item.reportType] || item.sourceExceptionType || 'otherException';
@@ -1564,8 +1622,9 @@ class UserListApp {
                 });
             }
 
-            tbody.appendChild(tr);
+            fragment.appendChild(tr);
         });
+        tbody.appendChild(fragment);
     }
 
     /**

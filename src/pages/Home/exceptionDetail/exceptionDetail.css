@@ -372,6 +372,7 @@ body.modal-open {
     border-radius: 50%;
 }
 .color-dot.eval { background-color: #48e59e; }
+.color-dot.eval-zero { background-color: #ec4899; }
 .color-dot.data { background-color: #e5837a; }
 .color-dot.platform { background-color: #f5a623; }
 .color-dot.av { background-color: #ab47bc; }
@@ -441,6 +442,7 @@ body.modal-open {
 }
 
 .type-badge.eval { background-color: #48e59e; }
+.type-badge.eval-zero { background-color: #ec4899; }
 .type-badge.data { background-color: #e5837a; }
 .type-badge.platform { background-color: #f5a623; }
 .type-badge.av { background-color: #ab47bc; }
@@ -1251,6 +1253,12 @@ body.modal-open {
     color: #34d399 !important;
     background-color: rgba(16, 185, 129, 0.15) !important;
     border: 1px solid rgba(16, 185, 129, 0.35) !important;
+}
+
+[data-theme="dark"] .type-badge.eval-zero {
+    color: #f472b6 !important;
+    background-color: rgba(236, 72, 153, 0.15) !important;
+    border: 1px solid rgba(236, 72, 153, 0.35) !important;
 }
 
 [data-theme="dark"] .type-badge.data {

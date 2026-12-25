@@ -841,6 +841,12 @@ body {
     border: 1px solid rgba(16, 185, 129, 0.35) !important;
 }
 
+[data-theme="dark"] .exception-tag-evaluationZeroScore {
+    color: #f472b6 !important;
+    background-color: rgba(236, 72, 153, 0.15) !important;
+    border: 1px solid rgba(236, 72, 153, 0.35) !important;
+}
+
 [data-theme="dark"] .exception-tag-audioVideoException {
     color: #c084fc !important;
     background-color: rgba(168, 85, 247, 0.15) !important;

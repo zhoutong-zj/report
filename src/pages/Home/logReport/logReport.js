@@ -260,8 +260,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Render horizontal bar chart for exception type distribution with ECharts
     let errorBarChart = null;
-    function renderPieChart(evalCount, dataCount, platformCount, otherCount, audioVideoCount = 0, audioVideoTestCount = 0, networkCount = 0) {
-        lastPieChartParams = { evalCount, dataCount, platformCount, otherCount, audioVideoCount, audioVideoTestCount, networkCount };
+    function renderPieChart(evalCount, dataCount, platformCount, otherCount, audioVideoCount = 0, audioVideoTestCount = 0, networkCount = 0, evalZeroCount = 0) {
+        lastPieChartParams = { evalCount, dataCount, platformCount, otherCount, audioVideoCount, audioVideoTestCount, networkCount, evalZeroCount };
         const dom = document.getElementById('errorTypePieChart');
         if (!dom || typeof echarts === 'undefined') return;
 
@@ -273,9 +273,9 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         errorBarChart = echarts.init(dom, theme === 'dark' ? 'dark' : null);
 
-        const total = evalCount + dataCount + platformCount + otherCount + audioVideoCount + audioVideoTestCount + networkCount;
-        const categories = ['其他异常', '网络异常', '音视频测试', '音视频异常', '平台异常', '数据异常', '评测异常'];
-        const values = [otherCount, networkCount, audioVideoTestCount, audioVideoCount, platformCount, dataCount, evalCount];
+        const total = evalCount + evalZeroCount + dataCount + platformCount + otherCount + audioVideoCount + audioVideoTestCount + networkCount;
+        const categories = ['其他异常', '网络异常', '音视频测试', '音视频异常', '平台异常', '数据异常', '评测0分', '评测异常'];
+        const values = [otherCount, networkCount, audioVideoTestCount, audioVideoCount, platformCount, dataCount, evalZeroCount, evalCount];
 
         const colorGradients = [
             new echarts.graphic.LinearGradient(0, 0, 1, 0, [{ offset: 0, color: '#6a85b6' }, { offset: 1, color: '#bac8e0' }]),
@@ -284,6 +284,7 @@ document.addEventListener('DOMContentLoaded', () => {
             new echarts.graphic.LinearGradient(0, 0, 1, 0, [{ offset: 0, color: '#8e44ad' }, { offset: 1, color: '#bb86fc' }]),
             new echarts.graphic.LinearGradient(0, 0, 1, 0, [{ offset: 0, color: '#f7971e' }, { offset: 1, color: '#ffd200' }]),
             new echarts.graphic.LinearGradient(0, 0, 1, 0, [{ offset: 0, color: '#ff6b6b' }, { offset: 1, color: '#ff8e53' }]),
+            new echarts.graphic.LinearGradient(0, 0, 1, 0, [{ offset: 0, color: '#ec4899' }, { offset: 1, color: '#f472b6' }]),
             new echarts.graphic.LinearGradient(0, 0, 1, 0, [{ offset: 0, color: '#11998e' }, { offset: 1, color: '#38ef7d' }])
         ];
 
@@ -856,6 +857,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // 6. Aggregate data and render charts
     function analyzeAndRenderData(objects) {
         let evalCount = 0;
+        let evalZeroCount = 0;
         let dataCount = 0;
         let platformCount = 0;
         let otherCount = 0;
@@ -867,7 +869,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const userLastTime = {}; // username -> latest time string
 
         // Only count files within the designated error folders
-        const validFolders = new Set(['data_error', 'platform_error', 'other_error', 'evaluation_error', 'audio_video_error', 'audio_video_test', 'network_error']);
+        const validFolders = new Set(['data_error', 'platform_error', 'other_error', 'evaluation_error', 'evaluation_zero_score', 'audio_video_error', 'audio_video_test', 'network_error']);
 
         objects.forEach(obj => {
             const key = obj.name;
@@ -908,6 +910,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
                     if (folder === 'evaluation_error') {
                         evalCount++;
+                    } else if (folder === 'evaluation_zero_score') {
+                        evalZeroCount++;
                     } else if (folder === 'data_error') {
                         dataCount++;
                     } else if (folder === 'platform_error') {
@@ -925,7 +929,7 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         });
 
-        const total = evalCount + dataCount + platformCount + otherCount + audioVideoCount + audioVideoTestCount + networkCount;
+        const total = evalCount + evalZeroCount + dataCount + platformCount + otherCount + audioVideoCount + audioVideoTestCount + networkCount;
 
         // Set metrics card
         todayErrorCountEl.textContent = total;
@@ -936,7 +940,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const getPercent = (count) => total === 0 ? 0 : parseFloat(((count / total) * 100).toFixed(1));
 
         // Update charts UI (Render Pie Chart)
-        renderPieChart(evalCount, dataCount, platformCount, otherCount, audioVideoCount, audioVideoTestCount, networkCount);
+        renderPieChart(evalCount, dataCount, platformCount, otherCount, audioVideoCount, audioVideoTestCount, networkCount, evalZeroCount);
 
         // Aggregate error counts per user
         const sortedUserEntries = Object.entries(userErrorCounts).sort((a, b) => b[1] - a[1]);
@@ -968,6 +972,9 @@ document.addEventListener('DOMContentLoaded', () => {
                 let suggestionsHTML = '';
                 if (evalCount > 0) {
                     suggestionsHTML += `<li><strong>评测模块报告 (${evalCount} 次)</strong>：占整体比重较明显。建议结合详情列表检查是否发生阿里评测报错或 Crash 堆栈，排查移动端评测超时。</li>`;
+                }
+                if (evalZeroCount > 0) {
+                    suggestionsHTML += `<li><strong>评测0分报告 (${evalZeroCount} 次)</strong>：记录评测返回 0 分异常，建议结合详情页 RequestID、Crash 日志与评测音频排查录音质量及评测结果。</li>`;
                 }
                 if (dataCount > 0) {
                     suggestionsHTML += `<li><strong>网络数据分析 (${dataCount} 次)</strong>：异常包含教材课程参数不完整，可通过单查询查看任务 JSON 详细配置是否有脏数据。</li>`;
@@ -1013,7 +1020,7 @@ document.addEventListener('DOMContentLoaded', () => {
             mainErrorTypeEl.textContent = '无数据';
             mainErrorTypePercentEl.textContent = '报错 0 次 · 最后时间 -';
 
-            renderPieChart(0, 0, 0, 0, 0, 0);
+            renderPieChart(0, 0, 0, 0, 0, 0, 0, 0);
             if (suggestionList) {
                 suggestionList.innerHTML = `<li>⚠️ 无法获取实时 data。请检查密钥跨域 CORS 设置及网络链接。</li>`;
             }
@@ -1028,7 +1035,7 @@ document.addEventListener('DOMContentLoaded', () => {
         todayErrorTrendEl.textContent = '↑ 18.4% 较昨日';
         activeUserCountEl.textContent = '8';
 
-        renderPieChart(59, 34, 23, 12, 10, 8);
+        renderPieChart(59, 34, 23, 12, 10, 8, 15, 18);
 
         // Render mock 10-day DAU line chart
         const mockDauCounts = [18, 25, 32, 28, 42, 50, 46, 62, 75, 88];
@@ -1461,7 +1468,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // 10. Theme Change Adaptations for Charts
     function syncAllChartsTheme(theme) {
         if (lastLineChartParams) renderLineChart(lastLineChartParams.labels, lastLineChartParams.data);
-        if (lastPieChartParams) renderPieChart(lastPieChartParams.evalCount, lastPieChartParams.dataCount, lastPieChartParams.platformCount, lastPieChartParams.otherCount, lastPieChartParams.audioVideoCount, lastPieChartParams.audioVideoTestCount, lastPieChartParams.networkCount);
+        if (lastPieChartParams) renderPieChart(lastPieChartParams.evalCount, lastPieChartParams.dataCount, lastPieChartParams.platformCount, lastPieChartParams.otherCount, lastPieChartParams.audioVideoCount, lastPieChartParams.audioVideoTestCount, lastPieChartParams.networkCount, lastPieChartParams.evalZeroCount);
         if (lastDauChartParams) renderDauChart(lastDauChartParams.labels, lastDauChartParams.data, lastDauChartParams.dates);
         if (lastMonthlyDauParams) renderMonthlyDauChart(lastMonthlyDauParams.dates, lastMonthlyDauParams.data);
     }

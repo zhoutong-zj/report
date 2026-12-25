@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>学生头像</title>
+    <link rel="icon" type="image/x-icon" href="../favicon.ico?v=4">
+    <link rel="icon" type="image/png" sizes="32x32" href="../../../assets/favicon-32x32.png?v=4">
+    <link rel="icon" type="image/png" sizes="16x16" href="../../../assets/favicon-16x16.png?v=4">
+    <link rel="shortcut icon" href="../../../assets/favicon.png?v=4">
+    <link rel="stylesheet" href="../theme.css?v=1722249000014">
+    <link rel="stylesheet" href="studentAvatar.css?v=2">
+    <script src="../theme.js"></script>
+</head>
+
+<body>
+    <div class="avatar-page">
+        <!-- 顶部标题与筛选面板 -->
+        <header class="avatar-header-card search-panel">
+            <div class="header-top-row">
+                <div class="header-title-group">
+                    <div class="title-icon-badge">
+                        <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor">
+                            <path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-7 3c1.66 0 3 1.34 3 3s-1.34 3-3 3-3-1.34-3-3 1.34-3 3-3zm6 12H6v-1.4c0-2 4-3.1 6-3.1s6 1.1 6 3.1V18z" />
+                        </svg>
+                    </div>
+                    <div>
+                        <h1>学生头像抓拍画廊</h1>
+                        <div class="oss-path-row">
+                            <span class="oss-path-label">OSS 目录</span>
+                            <button type="button" id="copyPathBtn" class="oss-path-pill" title="点击复制当前 OSS 目录路径">
+                                <span id="currentPrefixText">usertemp/xuelianxitong/.../task_capture/</span>
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor">
+                                    <path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z" />
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="header-stats">
+                    <div class="stat-pill">
+                        <span class="stat-pill-label">照片数量</span>
+                        <span class="stat-pill-value" id="statPhotoCount">0</span>
+                    </div>
+                    <div class="stat-pill">
+                        <span class="stat-pill-label">学生人数</span>
+                        <span class="stat-pill-value" id="statStudentCount">0</span>
+                    </div>
+                    <div class="stat-pill">
+                        <span class="stat-pill-label">总大小</span>
+                        <span class="stat-pill-value" id="statTotalSize">0 B</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="filter-bar">
+                <div class="filter-group">
+                    <label for="usernameInput">学生账号</label>
+                    <div class="input-with-clear">
+                        <input type="text" id="usernameInput" list="avatarUsernameHistory" placeholder="留空查当日全部，如 18800000009" autocomplete="off">
+                        <button type="button" id="clearUsernameBtn" class="input-clear-btn" title="清空账号（查看当日全部）" style="display: none;">✕</button>
+                    </div>
+                    <datalist id="avatarUsernameHistory"></datalist>
+                </div>
+
+                <div class="filter-group">
+                    <label for="dateInput">日期</label>
+                    <div class="date-input-group">
+                        <input type="date" id="dateInput">
+                        <div class="quick-dates">
+                            <button type="button" class="quick-date-btn" data-offset="0" title="切换到今天">今日</button>
+                            <button type="button" class="quick-date-btn" data-offset="-1" title="切换到昨天">昨天</button>
+                            <button type="button" class="quick-date-btn" data-offset="-2" title="切换到前天">前天</button>
+                        </div>
+                    </div>
+                </div>
+
+                <button type="button" id="searchBtn" class="primary-btn">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
+                        <path d="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z" />
+                    </svg>
+                    <span>查询照片</span>
+                </button>
+
+                <div class="filter-right-controls">
+                    <div class="filter-group compact">
+                        <label for="sortSelect">排序</label>
+                        <select id="sortSelect">
+                            <option value="time-desc">拍摄时间：最新在前</option>
+                            <option value="time-asc">拍摄时间：最早在前</option>
+                            <option value="size-desc">文件大小：从大到小</option>
+                            <option value="name-asc">文件名：A → Z</option>
+                        </select>
+                    </div>
+
+                    <div class="density-switcher" role="group" aria-label="视图密度">
+                        <button type="button" class="density-btn" data-density="large" title="大图视图">
+                            <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
+                                <path d="M3 3h8v8H3V3zm10 0h8v8h-8V3zM3 13h8v8H3v-8zm10 0h8v8h-8v-8z" />
+                            </svg>
+                        </button>
+                        <button type="button" class="density-btn active" data-density="medium" title="标准网格">
+                            <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
+                                <path d="M3 3h5v5H3V3zm6.5 0h5v5h-5V3zM16 3h5v5h-5V3zM3 9.5h5v5H3v-5zm6.5 0h5v5h-5v-5zm6.5 0h5v5h-5v-5zM3 16h5v5H3v-5zm6.5 0h5v5h-5v-5zm6.5 0h5v5h-5v-5z" />
+                            </svg>
+                        </button>
+                        <button type="button" class="density-btn" data-density="compact" title="紧凑网格">
+                            <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
+                                <path d="M3 3h3.6v3.6H3V3zm4.8 0h3.6v3.6H7.8V3zm4.8 0h3.6v3.6h-3.6V3zm4.8 0H21v3.6h-3.6V3zM3 7.8h3.6v3.6H3V7.8zm4.8 0h3.6v3.6H7.8V7.8zm4.8 0h3.6v3.6h-3.6V7.8zm4.8 0H21v3.6h-3.6V7.8zM3 12.6h3.6v3.6H3v-3.6zm4.8 0h3.6v3.6H7.8v-3.6zm4.8 0h3.6v3.6h-3.6v-3.6zm4.8 0H21v3.6h-3.6v-3.6zM3 17.4h3.6V21H3v-3.6zm4.8 0h3.6V21H7.8v-3.6zm4.8 0h3.6V21h-3.6v-3.6zm4.8 0H21V21h-3.6v-3.6z" />
+                            </svg>
+                        </button>
+                    </div>
+
+                    <button type="button" id="batchModeBtn" class="secondary-btn" disabled title="开启批量选择与删除">
+                        <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
+                            <path d="M18 7l-1.41-1.41-6.34 6.34 1.41 1.41L18 7zm4.24-1.41L11.66 16.17 7.48 12l-1.41 1.41L11.66 19l12-12-1.42-1.41zM.41 13.41L6 19l1.41-1.41L1.83 12 .41 13.41z" />
+                        </svg>
+                        <span>批量管理</span>
+                    </button>
+
+                    <button type="button" id="slideshowStartBtn" class="secondary-btn" disabled title="从第一张开始全屏浏览">
+                        <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
+                            <path d="M8 5v14l11-7z" />
+                        </svg>
+                        <span>全屏画廊</span>
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- 批量操作工具条 -->
+        <section id="batchActionBar" class="batch-action-bar" style="display: none;">
+            <div class="batch-bar-left">
+                <label class="batch-select-all">
+                    <input type="checkbox" id="batchSelectAllCheckbox">
+                    <span>全选当前视图</span>
+                </label>
+                <span class="batch-selected-info">已选择 <strong id="batchSelectedCount">0</strong> 张照片</span>
+            </div>
+            <div class="batch-bar-right">
+                <button type="button" id="batchDeleteBtn" class="danger-btn" disabled>
+                    <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor">
+                        <path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z" />
+                    </svg>
+                    <span>批量删除所选</span>
+                </button>
+                <button type="button" id="batchExitBtn" class="secondary-btn">退出管理</button>
+            </div>
+        </section>
+
+        <!-- 学生目录快速筛选芯片条 -->
+        <section id="studentChipsSection" class="student-chips-bar" style="display: none;">
+            <div class="chips-label">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor">
+                    <path d="M10 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z" />
+                </svg>
+                <span>学生目录</span>
+            </div>
+            <div id="studentChipsList" class="student-chips-list"></div>
+        </section>
+
+        <!-- 画廊主体区域 -->
+        <main class="gallery-main">
+            <!-- 加载骨架屏 -->
+            <div id="loadingState" class="loading-skeleton-grid" style="display: none;"></div>
+
+            <!-- 空状态 / 错误状态 -->
+            <div id="emptyState" class="empty-state-card" style="display: none;">
+                <div class="empty-illustration" id="emptyIcon">
+                    <svg viewBox="0 0 24 24" width="52" height="52" fill="currentColor">
+                        <path d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z" />
+                    </svg>
+                </div>
+                <h3 id="emptyTitle">当前目录暂无学生头像照片</h3>
+                <p id="emptyDesc">请尝试切换日期、清空学生账号查看当日全部，或确认 OSS 目录下是否存在抓拍图片。</p>
+                <div class="empty-actions" id="emptyActions">
+                    <button type="button" id="emptyViewAllBtn" class="secondary-btn">查看当日全部学生</button>
+                    <button type="button" id="emptyYesterdayBtn" class="secondary-btn">切换到昨天</button>
+                    <button type="button" id="emptyRetryBtn" class="primary-btn">重新加载</button>
+                </div>
+            </div>
+
+            <!-- 照片卡片网格 -->
+            <div id="photoGrid" class="photo-grid density-medium"></div>
+        </main>
+    </div>
+
+    <!-- 沉浸式大图灯箱预览模态框 -->
+    <div id="lightboxModal" class="lightbox-modal" aria-hidden="true">
+        <div class="lightbox-backdrop" id="lightboxBackdrop"></div>
+        <div class="lightbox-shell">
+            <div class="lightbox-topbar">
+                <div class="lightbox-meta-left">
+                    <span class="lightbox-counter" id="lbCounter">1 / 1</span>
+                    <span class="lightbox-student-badge" id="lbStudent">-</span>
+                    <span class="lightbox-time" id="lbTime">-</span>
+                    <span class="lightbox-filename" id="lbFilename">-</span>
+                    <span class="lightbox-dim" id="lbDim"></span>
+                </div>
+                <div class="lightbox-toolbar">
+                    <button type="button" class="lb-tool-btn" id="lbZoomOutBtn" title="缩小 (-)">
+                        <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
+                            <path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14zM7 9h5v1H7z" />
+                        </svg>
+                    </button>
+                    <span class="lb-zoom-label" id="lbZoomLabel">100%</span>
+                    <button type="button" class="lb-tool-btn" id="lbZoomInBtn" title="放大 (+)">
+                        <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
+                            <path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14zm2.5-4h-2v2H9v-2H7V9h2V7h1v2h2v1z" />
+                        </svg>
+                    </button>
+                    <button type="button" class="lb-tool-btn" id="lbResetBtn" title="重置视图 (0)">
+                        <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
+                            <path d="M5 16h3v3h2v-5H5v2zm3-8H5v2h5V5H8v3zm6 11h2v-3h3v-2h-5v5zm2-11V5h-2v5h5V8h-3z" />
+                        </svg>
+                    </button>
+                    <button type="button" class="lb-tool-btn" id="lbRotateLeftBtn" title="逆时针旋转 90°">
+                        <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
+                            <path d="M7.11 8.53L5.7 7.11C4.8 8.27 4.24 9.61 4.07 11h2.02c.14-.87.49-1.72 1.02-2.47zM6.09 13H4.07c.17 1.39.72 2.73 1.62 3.89l1.41-1.42c-.52-.75-.87-1.59-1.01-2.47zm1.01 5.32c1.16.9 2.51 1.44 3.9 1.61V17.9c-.87-.15-1.71-.49-2.46-1.03L7.1 18.32zM13 4.07V1L8.45 5.55 13 10V6.09c2.84.48 5 2.94 5 5.91s-2.16 5.43-5 5.91v2.02c3.95-.49 7-3.85 7-7.93s-3.05-7.44-7-7.93z" />
+                        </svg>
+                    </button>
+                    <button type="button" class="lb-tool-btn" id="lbRotateRightBtn" title="顺时针旋转 90° (R)">
+                        <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
+                            <path d="M15.55 5.55L11 1v3.07C7.06 4.56 4 7.92 4 12s3.05 7.44 7 7.93v-2.02c-2.84-.48-5-2.94-5-5.91s2.16-5.43 5-5.91V10l4.55-4.45zM19.93 11c-.17-1.39-.72-2.73-1.62-3.89l-1.42 1.42c.54.75.88 1.6 1.02 2.47h2.02zM13 17.9v2.02c1.39-.17 2.74-.71 3.9-1.61l-1.44-1.44c-.75.54-1.59.89-2.46 1.03zm3.89-2.42l1.42 1.41c.9-1.16 1.45-2.5 1.62-3.89h-2.02c-.14.87-.48 1.72-1.02 2.48z" />
+                        </svg>
+                    </button>
+                    <span class="lb-divider"></span>
+                    <button type="button" class="lb-tool-btn" id="lbSlideshowBtn" title="自动轮播 (Space)">
+                        <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" id="lbSlideshowIcon">
+                            <path d="M8 5v14l11-7z" />
+                        </svg>
+                    </button>
+                    <button type="button" class="lb-tool-btn" id="lbCopyUrlBtn" title="复制图片链接">
+                        <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
+                            <path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z" />
+                        </svg>
+                    </button>
+                    <a id="lbOpenRawBtn" class="lb-tool-btn" href="#" target="_blank" rel="noopener noreferrer" title="新标签打开原图">
+                        <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
+                            <path d="M19 19H5V5h7V3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14c1.1 0 2-.9 2-2v-7h-2v7zM14 3v2h3.59l-9.83 9.83 1.41 1.41L19 6.41V10h2V3h-7z" />
+                        </svg>
+                    </a>
+                    <button type="button" class="lb-tool-btn" id="lbDownloadBtn" title="下载原图">
+                        <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
+                            <path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z" />
+                        </svg>
+                    </button>
+                    <button type="button" class="lb-tool-btn lb-delete-btn" id="lbDeleteBtn" title="永久删除此头像">
+                        <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
+                            <path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z" />
+                        </svg>
+                    </button>
+                    <span class="lb-divider"></span>
+                    <button type="button" class="lb-tool-btn lb-close-btn" id="lbCloseBtn" title="关闭 (Esc)">
+                        <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor">
+                            <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z" />
+                        </svg>
+                    </button>
+                </div>
+            </div>
+
+            <div class="lightbox-stage" id="lbStage">
+                <button type="button" class="lb-nav-btn lb-prev" id="lbPrevBtn" title="上一张 (←)">
+                    <svg viewBox="0 0 24 24" width="28" height="28" fill="currentColor">
+                        <path d="M15.41 7.41L14 6l-6 6 6 6 1.41-1.41L10.83 12z" />
+                    </svg>
+                </button>
+
+                <div class="lb-image-wrapper" id="lbImageWrapper">
+                    <div class="lb-spinner" id="lbSpinner" style="display: none;"></div>
+                    <img id="lbImage" src="" alt="学生头像大图预览" draggable="false">
+                </div>
+
+                <button type="button" class="lb-nav-btn lb-next" id="lbNextBtn" title="下一张 (→)">
+                    <svg viewBox="0 0 24 24" width="28" height="28" fill="currentColor">
+                        <path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z" />
+                    </svg>
+                </button>
+            </div>
+
+            <div class="lightbox-filmstrip-wrap">
+                <div class="lightbox-filmstrip" id="lbFilmstrip"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 删除二次确认弹窗 -->
+    <div id="deleteConfirmModal" class="confirm-modal" aria-hidden="true">
+        <div class="confirm-backdrop" id="deleteConfirmBackdrop"></div>
+        <div class="confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="deleteConfirmTitle">
+            <div class="confirm-header">
+                <div class="confirm-icon-warn">
+                    <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor">
+                        <path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z" />
+                    </svg>
+                </div>
+                <div>
+                    <h3 id="deleteConfirmTitle">确认删除头像照片？</h3>
+                    <p id="deleteConfirmSubtitle">此操作将从 OSS 永久删除，无法恢复</p>
+                </div>
+            </div>
+            <div class="confirm-body" id="deleteConfirmBody"></div>
+            <div class="confirm-footer">
+                <button type="button" id="deleteCancelBtn" class="secondary-btn">取消</button>
+                <button type="button" id="deleteGoConfigBtn" class="primary-btn" style="display: none;">前往配置 OSS 凭证</button>
+                <button type="button" id="deleteConfirmBtn" class="danger-btn">确认永久删除</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 轻提示 Toast -->
+    <div id="toastContainer" class="toast-container"></div>
+
+    <!-- Aliyun OSS JS SDK -->
+    <script src="https://gosspublic.alicdn.com/aliyun-oss-sdk-6.18.0.min.js"></script>
+    <script src="studentAvatar.js?v=2"></script>
+</body>
+
+</html>

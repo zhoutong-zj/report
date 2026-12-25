@@ -3,6 +3,7 @@ const exceptionTypeNames = {
     'platformException': '平台异常',
     'otherException': '其他异常',
     'evaluationException': '评测异常',
+    'evaluationZeroScore': '评测0分',
     'audioVideoException': '音视频异常',
     'audioVideoTest': '音视频测试',
     'networkException': '网络异常'
@@ -13,6 +14,7 @@ const exceptionTypeColors = {
     'platformException': '#f5a623',
     'otherException': '#909090',
     'evaluationException': '#48e59e',
+    'evaluationZeroScore': '#ec4899',
     'audioVideoException': '#ab47bc',
     'audioVideoTest': '#2196f3',
     'networkException': '#00bcd4'
@@ -20,6 +22,7 @@ const exceptionTypeColors = {
 
 const typeToClass = {
     'evaluationException': 'eval',
+    'evaluationZeroScore': 'eval-zero',
     'dataException': 'data',
     'platformException': 'platform',
     'audioVideoException': 'av',
@@ -27,6 +30,7 @@ const typeToClass = {
     'networkException': 'network',
     'otherException': 'other',
     'evaluation_error': 'eval',
+    'evaluation_zero_score': 'eval-zero',
     'data_error': 'data',
     'platform_error': 'platform',
     'audio_video_error': 'av',
@@ -43,7 +47,8 @@ const reportTypeMapping = {
     4: 'audioVideoException',
     5: 'audioVideoException',
     6: 'audioVideoTest',
-    7: 'networkException'
+    7: 'networkException',
+    8: 'evaluationZeroScore'
 };
 
 const exceptionTypeMapping = {
@@ -51,6 +56,7 @@ const exceptionTypeMapping = {
     'platformException': 'platform_error',
     'otherException': 'other_error',
     'evaluationException': 'evaluation_error',
+    'evaluationZeroScore': 'evaluation_zero_score',
     'audioVideoException': 'audio_video_error',
     'audioVideoTest': 'audio_video_test',
     'networkException': 'network_error'
@@ -738,7 +744,10 @@ class DetailApp {
             if (viewLocationHeaderBtn) viewLocationHeaderBtn.style.display = 'none';
         }
 
-        const isEvaluationException = exceptionType === 'evaluationException' || exceptionType === 'evaluation_error';
+        const isEvaluationException = exceptionType === 'evaluationException'
+            || exceptionType === 'evaluation_error'
+            || exceptionType === 'evaluationZeroScore'
+            || exceptionType === 'evaluation_zero_score';
         const requestIdItem = document.getElementById('requestIdItem');
         const requestIdEl = document.getElementById('requestId');
         if (requestIdItem && requestIdEl) {

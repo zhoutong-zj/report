@@ -12,6 +12,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // Tab badges
     const badgeAll = document.getElementById('badge-all');
     const badgeEval = document.getElementById('badge-eval');
+    const badgeEvalZero = document.getElementById('badge-eval-zero');
     const badgeData = document.getElementById('badge-data');
     const badgePlatform = document.getElementById('badge-platform');
     const badgeAv = document.getElementById('badge-av');
@@ -43,6 +44,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // Category mappings
     const folderToName = {
         'evaluation_error': '评测异常',
+        'evaluation_zero_score': '评测0分',
         'data_error': '数据异常',
         'platform_error': '平台异常',
         'audio_video_error': '音视频异常',
@@ -53,6 +55,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const folderToColor = {
         'evaluation_error': '#48e59e',
+        'evaluation_zero_score': '#ec4899',
         'data_error': '#e5837a',
         'platform_error': '#f5a623',
         'audio_video_error': '#ab47bc',
@@ -63,6 +66,7 @@ document.addEventListener('DOMContentLoaded', () => {
         'platformException': '#f5a623',
         'otherException': '#909090',
         'evaluationException': '#48e59e',
+        'evaluationZeroScore': '#ec4899',
         'audioVideoException': '#ab47bc',
         'audioVideoTest': '#2196f3',
         'networkException': '#00bcd4'
@@ -70,6 +74,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const folderToClass = {
         'evaluation_error': 'eval',
+        'evaluation_zero_score': 'eval-zero',
         'data_error': 'data',
         'platform_error': 'platform',
         'audio_video_error': 'av',
@@ -306,7 +311,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 marker = result.isTruncated ? result.nextMarker : null;
             } while (marker);
 
-            const validFolders = new Set(['data_error', 'platform_error', 'other_error', 'evaluation_error', 'audio_video_error', 'audio_video_test', 'network_error']);
+            const validFolders = new Set(['data_error', 'platform_error', 'other_error', 'evaluation_error', 'evaluation_zero_score', 'audio_video_error', 'audio_video_test', 'network_error']);
 
             const filteredObjects = objects.filter(obj => {
                 const key = obj.name;
@@ -527,8 +532,8 @@ document.addEventListener('DOMContentLoaded', () => {
     // Render Statistics Chart with ECharts
     let lastExceptionChartParams = null;
 
-    function renderExceptionChart(evalCount, dataCount, platformCount, avCount, avTestCount = 0, otherCount = 0, networkCount = 0) {
-        lastExceptionChartParams = { evalCount, dataCount, platformCount, avCount, avTestCount, otherCount, networkCount };
+    function renderExceptionChart(evalCount, dataCount, platformCount, avCount, avTestCount = 0, otherCount = 0, networkCount = 0, evalZeroCount = 0) {
+        lastExceptionChartParams = { evalCount, dataCount, platformCount, avCount, avTestCount, otherCount, networkCount, evalZeroCount };
         const dom = document.getElementById('errorTypePieChart');
         if (!dom || typeof echarts === 'undefined') return;
 
@@ -540,10 +545,10 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         errorBarChart = echarts.init(dom, theme === 'dark' ? 'dark' : null);
 
-        const total = evalCount + dataCount + platformCount + avCount + avTestCount + otherCount + networkCount;
-        const categoryKeys = ['other_error', 'network_error', 'audio_video_test', 'audio_video_error', 'platform_error', 'data_error', 'evaluation_error'];
-        const categories = ['其他异常', '网络异常', '音视频测试', '音视频异常', '平台异常', '数据异常', '评测异常'];
-        const values = [otherCount, networkCount, avTestCount, avCount, platformCount, dataCount, evalCount];
+        const total = evalCount + evalZeroCount + dataCount + platformCount + avCount + avTestCount + otherCount + networkCount;
+        const categoryKeys = ['other_error', 'network_error', 'audio_video_test', 'audio_video_error', 'platform_error', 'data_error', 'evaluation_zero_score', 'evaluation_error'];
+        const categories = ['其他异常', '网络异常', '音视频测试', '音视频异常', '平台异常', '数据异常', '评测0分', '评测异常'];
+        const values = [otherCount, networkCount, avTestCount, avCount, platformCount, dataCount, evalZeroCount, evalCount];
 
         const rawGradients = [
             new echarts.graphic.LinearGradient(0, 0, 1, 0, [{ offset: 0, color: '#6a85b6' }, { offset: 1, color: '#bac8e0' }]),
@@ -552,6 +557,7 @@ document.addEventListener('DOMContentLoaded', () => {
             new echarts.graphic.LinearGradient(0, 0, 1, 0, [{ offset: 0, color: '#8e44ad' }, { offset: 1, color: '#bb86fc' }]),
             new echarts.graphic.LinearGradient(0, 0, 1, 0, [{ offset: 0, color: '#f7971e' }, { offset: 1, color: '#ffd200' }]),
             new echarts.graphic.LinearGradient(0, 0, 1, 0, [{ offset: 0, color: '#ff6b6b' }, { offset: 1, color: '#ff8e53' }]),
+            new echarts.graphic.LinearGradient(0, 0, 1, 0, [{ offset: 0, color: '#ec4899' }, { offset: 1, color: '#f472b6' }]),
             new echarts.graphic.LinearGradient(0, 0, 1, 0, [{ offset: 0, color: '#11998e' }, { offset: 1, color: '#38ef7d' }])
         ];
 
@@ -699,9 +705,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function updateChartHighlight() {
         if (!errorBarChart || typeof errorBarChart.setOption !== 'function' || errorBarChart.isDisposed() || !lastExceptionChartParams) return;
-        const { evalCount, dataCount, platformCount, avCount, avTestCount, otherCount, networkCount = 0 } = lastExceptionChartParams;
-        const categoryKeys = ['other_error', 'network_error', 'audio_video_test', 'audio_video_error', 'platform_error', 'data_error', 'evaluation_error'];
-        const values = [otherCount, networkCount, avTestCount, avCount, platformCount, dataCount, evalCount];
+        const { evalCount, dataCount, platformCount, avCount, avTestCount, otherCount, networkCount = 0, evalZeroCount = 0 } = lastExceptionChartParams;
+        const categoryKeys = ['other_error', 'network_error', 'audio_video_test', 'audio_video_error', 'platform_error', 'data_error', 'evaluation_zero_score', 'evaluation_error'];
+        const values = [otherCount, networkCount, avTestCount, avCount, platformCount, dataCount, evalZeroCount, evalCount];
 
         const rawGradients = [
             new echarts.graphic.LinearGradient(0, 0, 1, 0, [{ offset: 0, color: '#6a85b6' }, { offset: 1, color: '#bac8e0' }]),
@@ -710,6 +716,7 @@ document.addEventListener('DOMContentLoaded', () => {
             new echarts.graphic.LinearGradient(0, 0, 1, 0, [{ offset: 0, color: '#8e44ad' }, { offset: 1, color: '#bb86fc' }]),
             new echarts.graphic.LinearGradient(0, 0, 1, 0, [{ offset: 0, color: '#f7971e' }, { offset: 1, color: '#ffd200' }]),
             new echarts.graphic.LinearGradient(0, 0, 1, 0, [{ offset: 0, color: '#ff6b6b' }, { offset: 1, color: '#ff8e53' }]),
+            new echarts.graphic.LinearGradient(0, 0, 1, 0, [{ offset: 0, color: '#ec4899' }, { offset: 1, color: '#f472b6' }]),
             new echarts.graphic.LinearGradient(0, 0, 1, 0, [{ offset: 0, color: '#11998e' }, { offset: 1, color: '#38ef7d' }])
         ];
 
@@ -1423,6 +1430,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function updateBadgesAndChart() {
         let evalCount = 0;
+        let evalZeroCount = 0;
         let dataCount = 0;
         let platformCount = 0;
         let avCount = 0;
@@ -1432,6 +1440,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         currentLogsList.forEach(item => {
             if (item.category === 'evaluation_error') evalCount++;
+            else if (item.category === 'evaluation_zero_score') evalZeroCount++;
             else if (item.category === 'data_error') dataCount++;
             else if (item.category === 'platform_error') platformCount++;
             else if (item.category === 'audio_video_error') avCount++;
@@ -1443,6 +1452,7 @@ document.addEventListener('DOMContentLoaded', () => {
         // Set Tab labels
         badgeAll.textContent = currentLogsList.length;
         badgeEval.textContent = evalCount;
+        if (badgeEvalZero) badgeEvalZero.textContent = evalZeroCount;
         badgeData.textContent = dataCount;
         badgePlatform.textContent = platformCount;
         badgeAv.textContent = avCount;
@@ -1451,7 +1461,7 @@ document.addEventListener('DOMContentLoaded', () => {
         badgeOther.textContent = otherCount;
 
         // Render Chart
-        renderExceptionChart(evalCount, dataCount, platformCount, avCount, avTestCount, otherCount, networkCount);
+        renderExceptionChart(evalCount, dataCount, platformCount, avCount, avTestCount, otherCount, networkCount, evalZeroCount);
     }
 
     // Load Data Main Routine
@@ -1510,6 +1520,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         // Calculate segment counts to find highest category
         let evalCount = 0;
+        let evalZeroCount = 0;
         let dataCount = 0;
         let platformCount = 0;
         let avCount = 0;
@@ -1519,6 +1530,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         currentLogsList.forEach(item => {
             if (item.category === 'evaluation_error') evalCount++;
+            else if (item.category === 'evaluation_zero_score') evalZeroCount++;
             else if (item.category === 'data_error') dataCount++;
             else if (item.category === 'platform_error') platformCount++;
             else if (item.category === 'audio_video_error') avCount++;
@@ -1530,6 +1542,7 @@ document.addEventListener('DOMContentLoaded', () => {
         // Find the category with the highest count dynamically
         const categoryCounts = {
             'evaluation_error': evalCount,
+            'evaluation_zero_score': evalZeroCount,
             'data_error': dataCount,
             'platform_error': platformCount,
             'audio_video_error': avCount,
@@ -1666,14 +1679,15 @@ document.addEventListener('DOMContentLoaded', () => {
             'teacher_admin': { name: '教师管理员', school: '博雅外国语实验学校', teacher: '刘老师', serviceName: '会员年卡', version: '2.5.4', deviceName: 'iPhone 13 Pro Max', location: { latitude: 31.235678, longitude: 121.478901 } },
             'test_account': { name: '测试学生', school: '育才实验示范学校', teacher: '周老师', serviceName: '会员半年卡', version: '2.5.4', deviceName: 'vivo Pad2', location: { latitude: 30.572816, longitude: 104.066801 } }
         };
-        const mockFolders = ['evaluation_error', 'data_error', 'platform_error', 'audio_video_error', 'audio_video_test', 'network_error', 'other_error'];
+        const mockFolders = ['evaluation_error', 'evaluation_zero_score', 'data_error', 'platform_error', 'audio_video_error', 'audio_video_test', 'network_error', 'other_error'];
         const mockLogs = [];
 
         const dateClean = dateStr.replace(/-/g, '_');
 
-        // Let's seed numbers based on the user's report stats (59, 34, 23, 10, 8, 15, 12)
+        // Let's seed numbers based on the user's report stats (59, 18, 34, 23, 10, 8, 15, 12)
         const counts = {
             'evaluation_error': 59,
+            'evaluation_zero_score': 18,
             'data_error': 34,
             'platform_error': 23,
             'audio_video_error': 10,
@@ -1772,6 +1786,15 @@ document.addEventListener('DOMContentLoaded', () => {
                 "format": "pcm_s16le",
                 "durationMs": 4200
             };
+        } else if (errorType === 'evaluation_zero_score') {
+            mockPayload.errorMessage = "EvaluationZeroScore: Speech evaluation returned 0 score";
+            mockPayload.stackTrace = "Warning: EvaluationZeroScoreException: totalScore=0\n  at SpeechEvaluator.cpp:218\n  at handleEvalResult (eval_core.js:512)";
+            mockPayload.audioInfo = {
+                "sampleRate": 16000,
+                "channels": 1,
+                "format": "pcm_s16le",
+                "durationMs": 3100
+            };
         } else if (errorType === 'data_error') {
             mockPayload.errorMessage = "JSONParseException: Course config is missing required 'chapterId' field";
             mockPayload.stackTrace = "com.xuelianxi.data.exception.DataValidationException: Invalid config schema\n  at com.xuelianxi.data.Parser.validate(Parser.java:54)\n  at com.xuelianxi.data.Loader.loadAsync(Loader.java:128)";
@@ -1824,7 +1847,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 lastExceptionChartParams.avCount,
                 lastExceptionChartParams.avTestCount,
                 lastExceptionChartParams.otherCount,
-                lastExceptionChartParams.networkCount
+                lastExceptionChartParams.networkCount,
+                lastExceptionChartParams.evalZeroCount
             );
         }
     });

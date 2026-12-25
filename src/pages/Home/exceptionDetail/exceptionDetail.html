@@ -9,8 +9,8 @@
     <link rel="icon" type="image/png" sizes="32x32" href="../../../assets/favicon-32x32.png?v=4">
     <link rel="icon" type="image/png" sizes="16x16" href="../../../assets/favicon-16x16.png?v=4">
     <link rel="shortcut icon" href="../../../assets/favicon.png?v=4">
-    <link rel="stylesheet" href="../theme.css?v=1722249000012">
-    <link rel="stylesheet" href="exceptionDetail.css?v=1722249000012">
+    <link rel="stylesheet" href="../theme.css?v=1722249000014">
+    <link rel="stylesheet" href="exceptionDetail.css?v=1722249000013">
     <link rel="stylesheet" href="../mapModal.css">
     <script src="../theme.js"></script>
 </head>
@@ -86,6 +86,9 @@
                     </button>
                     <button class="tab-btn active" data-category="evaluation_error">
                         <span class="color-dot eval"></span>评测异常 <span class="badge" id="badge-eval">0</span>
+                    </button>
+                    <button class="tab-btn" data-category="evaluation_zero_score">
+                        <span class="color-dot eval-zero"></span>评测0分 <span class="badge" id="badge-eval-zero">0</span>
                     </button>
                     <button class="tab-btn" data-category="data_error">
                         <span class="color-dot data"></span>数据异常 <span class="badge" id="badge-data">0</span>
@@ -204,7 +207,7 @@
     <!-- Aliyun OSS JS SDK for loading dynamic report data -->
     <script src="https://gosspublic.alicdn.com/aliyun-oss-sdk-6.18.0.min.js"></script>
     <script src="../mapHelper.js"></script>
-    <script src="exceptionDetail.js?v=1722249000012"></script>
+    <script src="exceptionDetail.js?v=1722249000013"></script>
 </body>
 
 </html>
