@@ -423,7 +423,8 @@ document.addEventListener('DOMContentLoaded', () => {
                         const teacher = studentInfo.teacherName || data.teacherName || '';
                         const serviceName = studentInfo.serviceName || data.serviceName || '';
                         const deviceInfo = data.deviceInfo || {};
-                        const version = deviceInfo.versionName || data.versionName || studentInfo.versionName || data.appVersion || data.version || data.clientVersion || studentInfo.appVersion || studentInfo.version || (data.meta && data.meta.client ? data.meta.client.replace(/.*Client\//, 'v') : '') || '';
+                        const rawVersion = deviceInfo.versionName || data.versionName || studentInfo.versionName || data.appVersion || data.clientVersion || studentInfo.appVersion || data.version || (data.meta && data.meta.client ? data.meta.client.replace(/.*Client\//, 'v') : '') || '';
+                        const version = (typeof rawVersion === 'string' && /^v?\d+(\.\d+)+/i.test(rawVersion.trim()) && !rawVersion.includes(',')) ? rawVersion.trim() : '';
                         const deviceName = deviceInfo.deviceName || data.deviceName || studentInfo.deviceName || data.phoneModel || studentInfo.phoneModel || (data.meta && data.meta.phoneModel) || '';
                         const deviceId = deviceInfo.deviceId || data.deviceId || studentInfo.deviceId || '';
 
@@ -868,7 +869,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
                 const deviceInfo = data.deviceInfo || {};
                 if (!item.version || item.version === '-') {
-                    item.version = deviceInfo.versionName || data.versionName || studentInfo.versionName || data.appVersion || data.version || data.clientVersion || studentInfo.appVersion || studentInfo.version || '-';
+                    const rawVersion = deviceInfo.versionName || data.versionName || studentInfo.versionName || data.appVersion || data.clientVersion || studentInfo.appVersion || data.version || '-';
+                    item.version = (typeof rawVersion === 'string' && /^v?\d+(\.\d+)+/i.test(rawVersion.trim()) && !rawVersion.includes(',')) ? rawVersion.trim() : '-';
                 }
                 if (!item.deviceName || item.deviceName === '-') {
                     item.deviceName = deviceInfo.deviceName || data.deviceName || studentInfo.deviceName || data.phoneModel || studentInfo.phoneModel || (data.meta && data.meta.phoneModel) || '-';

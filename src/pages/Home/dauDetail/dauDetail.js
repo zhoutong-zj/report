@@ -429,7 +429,8 @@ document.addEventListener('DOMContentLoaded', () => {
                         const rawGrade = studentInfo.gradeName || fileData.gradeName || studentInfo.grade || fileData.grade || studentInfo.className || fileData.className || '';
                         grade = formatGrade(rawGrade);
                         const deviceInfo = fileData.deviceInfo || {};
-                        appVersion = deviceInfo.versionName || fileData.versionName || studentInfo.versionName || fileData.appVersion || fileData.version || fileData.clientVersion || studentInfo.appVersion || studentInfo.version || '-';
+                        const rawAppVersion = deviceInfo.versionName || fileData.versionName || studentInfo.versionName || fileData.appVersion || fileData.clientVersion || studentInfo.appVersion || fileData.version || '-';
+                        appVersion = (typeof rawAppVersion === 'string' && /^v?\d+(\.\d+)+/i.test(rawAppVersion.trim()) && !rawAppVersion.includes(',')) ? rawAppVersion.trim() : '-';
                         deviceName = deviceInfo.deviceName || fileData.deviceName || studentInfo.deviceName || '-';
                         deviceId = deviceInfo.deviceId || fileData.deviceId || studentInfo.deviceId || '-';
                         phonePlatformVersion = deviceInfo.phonePlatformVersion || fileData.phonePlatformVersion || studentInfo.phonePlatformVersion || '-';

@@ -473,7 +473,7 @@ class DetailApp {
             }
         }
 
-        const exceptionType = data.exceptionType || reportTypeMapping[data.reportType] || data.sourceExceptionType || 'dataException';
+        const exceptionType = data.sourceExceptionType || data.exceptionType || reportTypeMapping[data.reportType] || 'dataException';
         const folderName = exceptionTypeMapping[exceptionType] || 'data_error';
 
         if (formattedDate && userAccount) {
@@ -633,7 +633,7 @@ class DetailApp {
     }
 
     async renderDetail(data) {
-        const exceptionType = data.exceptionType || reportTypeMapping[data.reportType] || data.sourceExceptionType || 'dataException';
+        const exceptionType = data.sourceExceptionType || data.exceptionType || reportTypeMapping[data.reportType] || 'dataException';
         const color = exceptionTypeColors[exceptionType] || '#909399';
         const typeName = exceptionTypeNames[exceptionType] || '-';
 

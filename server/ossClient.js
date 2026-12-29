@@ -192,6 +192,13 @@ function computeTimeSlot(dateInput) {
     return d.getHours() * 2 + (d.getMinutes() >= 30 ? 1 : 0);
 }
 
+function normalizeAppVersion(val) {
+    if (val === null || val === undefined) return '-';
+    const s = String(val).trim();
+    if (!s || s === '-' || s.includes(',')) return '-';
+    return /^v?\d+(\.\d+)+/i.test(s) ? s : '-';
+}
+
 /**
  * Parse a single user_activity JSON object into a normalized DB record
  */
@@ -245,7 +252,15 @@ function parseUserActivityRecord(statDate, ossObj, fileContent) {
             schoolId = studentInfo.shopId || fileData.shopId || studentInfo.schoolId || fileData.schoolId || '-';
             const rawGrade = studentInfo.gradeName || fileData.gradeName || studentInfo.grade || fileData.grade || studentInfo.className || fileData.className || '';
             grade = formatGrade(rawGrade);
-            appVersion = deviceInfo.versionName || fileData.versionName || studentInfo.versionName || fileData.appVersion || fileData.version || fileData.clientVersion || studentInfo.appVersion || studentInfo.version || '-';
+            appVersion = normalizeAppVersion(
+                deviceInfo.versionName ||
+                fileData.versionName ||
+                studentInfo.versionName ||
+                fileData.appVersion ||
+                fileData.clientVersion ||
+                studentInfo.appVersion ||
+                fileData.version
+            );
             deviceName = deviceInfo.deviceName || fileData.deviceName || studentInfo.deviceName || '-';
             deviceId = deviceInfo.deviceId || fileData.deviceId || studentInfo.deviceId || '-';
             phonePlatform = deviceInfo.phonePlatformVersion || fileData.phonePlatformVersion || studentInfo.phonePlatformVersion || '-';
@@ -289,7 +304,7 @@ function parseUserActivityRecord(statDate, ossObj, fileContent) {
         teacherName: String(teacherName || '-'),
         serviceName: String(serviceName || '-'),
         identity: String(identity || '普通学员'),
-        appVersion: String(appVersion || '-').trim() || '-',
+        appVersion: normalizeAppVersion(appVersion),
         deviceName: String(deviceName || '-'),
         deviceId: String(deviceId || '-'),
         phonePlatform: String(phonePlatform || '-'),

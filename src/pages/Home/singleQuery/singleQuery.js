@@ -1195,8 +1195,8 @@ class UserListApp {
 
         this.currentPopoverItem = item;
 
-        // 计算异常类型与标签
-        const exceptionType = item.exceptionType || reportTypeMapping[item.reportType] || item.sourceExceptionType || 'otherException';
+        // 计算异常类型与标签（优先以 OSS 目录来源为准，保持与异常分类列表一致）
+        const exceptionType = item.sourceExceptionType || item.exceptionType || reportTypeMapping[item.reportType] || 'otherException';
         const color = exceptionTypeColors[exceptionType] || '#909399';
         const typeName = exceptionTypeNames[exceptionType] || '未知异常';
 
@@ -1213,7 +1213,8 @@ class UserListApp {
         const teacherVal = studentInfo.teacherName || item.teacherName || studentInfo.teacher || item.teacher || '-';
         const rawGrade = studentInfo.gradeName || item.gradeName || studentInfo.grade || item.grade || studentInfo.className || item.className || '';
         const gradeVal = this.formatGrade(rawGrade);
-        const versionVal = deviceInfo.versionName || item.versionName || studentInfo.versionName || item.appVersion || item.version || studentInfo.appVersion || studentInfo.version || item.clientVersion || '-';
+        const rawVersionVal = deviceInfo.versionName || item.versionName || studentInfo.versionName || item.appVersion || item.clientVersion || studentInfo.appVersion || item.version || '-';
+        const versionVal = (typeof rawVersionVal === 'string' && /^v?\d+(\.\d+)+/i.test(rawVersionVal.trim()) && !rawVersionVal.includes(',')) ? rawVersionVal.trim() : '-';
         const deviceIdVal = deviceInfo.deviceId || item.deviceId || studentInfo.deviceId || '-';
         const timeVal = this.formatReportTime(item.errorTime || item.reportTime || '-');
 
@@ -1457,8 +1458,8 @@ class UserListApp {
                 this.scheduleHidePopover();
             });
 
-            // 计算当前行数据的异常类型（依次取 exceptionType、reportType映射值、sourceExceptionType，缺省为 otherException）
-            const exceptionType = item.exceptionType || reportTypeMapping[item.reportType] || item.sourceExceptionType || 'otherException';
+            // 计算当前行数据的异常类型（优先以 OSS 目录来源 sourceExceptionType 为准，再依次回退 exceptionType、reportType映射值，缺省为 otherException）
+            const exceptionType = item.sourceExceptionType || item.exceptionType || reportTypeMapping[item.reportType] || 'otherException';
             const color = exceptionTypeColors[exceptionType] || '#909399';
 
             const studentInfo = item.studentInfo || {};
@@ -1470,7 +1471,8 @@ class UserListApp {
             const gradeDisplay = this.formatGrade(rawGrade);
 
             const deviceInfo = item.deviceInfo || {};
-            const appVersion = deviceInfo.versionName || item.versionName || studentInfo.versionName || item.appVersion || item.version || studentInfo.appVersion || studentInfo.version || item.clientVersion || '-';
+            const rawAppVersion = deviceInfo.versionName || item.versionName || studentInfo.versionName || item.appVersion || item.clientVersion || studentInfo.appVersion || item.version || '-';
+            const appVersion = (typeof rawAppVersion === 'string' && /^v?\d+(\.\d+)+/i.test(rawAppVersion.trim()) && !rawAppVersion.includes(',')) ? rawAppVersion.trim() : '-';
             const versionHtml = window.createVersionBadgeHtml
                 ? window.createVersionBadgeHtml(appVersion)
                 : `<span class="version-badge">${escapeHtml(appVersion)}</span>`;
@@ -1649,7 +1651,7 @@ class UserListApp {
         } else {
             // 过滤匹配对应异常类型的数据
             const filteredData = this.allData.filter(item => {
-                const itemType = item.exceptionType || reportTypeMapping[item.reportType] || item.sourceExceptionType;
+                const itemType = item.sourceExceptionType || item.exceptionType || reportTypeMapping[item.reportType];
                 return itemType === exceptionType;
             });
             this.renderUserList(filteredData);
@@ -1704,7 +1706,7 @@ class UserListApp {
         let exportList = this.allData;
         if (exceptionType && exceptionType !== 'all') {
             exportList = this.allData.filter(item => {
-                const itemType = item.exceptionType || reportTypeMapping[item.reportType] || item.sourceExceptionType;
+                const itemType = item.sourceExceptionType || item.exceptionType || reportTypeMapping[item.reportType];
                 return itemType === exceptionType;
             });
         }
@@ -1747,7 +1749,7 @@ class UserListApp {
             const errorTime = this.formatReportTime(item.errorTime || item.happenTime || item.reportTime || item.time || '-');
 
             // 3. 评测类型
-            const type = item.exceptionType || reportTypeMapping[item.reportType] || item.sourceExceptionType || 'otherException';
+            const type = item.sourceExceptionType || item.exceptionType || reportTypeMapping[item.reportType] || 'otherException';
             const typeName = exceptionTypeNames[type] || item.exceptionType || '-';
 
             // 4. 音视频内容
@@ -1994,7 +1996,7 @@ class UserListApp {
     exportAudioVideoEvalToExcel() {
         const { username, date } = this.currentFilters;
         const exportList = (this.allData || []).filter(item => {
-            const itemType = item.exceptionType || reportTypeMapping[item.reportType] || item.sourceExceptionType;
+            const itemType = item.sourceExceptionType || item.exceptionType || reportTypeMapping[item.reportType];
             return itemType === 'audioVideoTest';
         });
 
