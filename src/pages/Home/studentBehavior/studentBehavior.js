@@ -25,7 +25,7 @@ document.addEventListener('DOMContentLoaded', () => {
         },
         'fruit_cutting_page': {
             code: 'fruit_cutting_page',
-            name: '切水果',
+            name: '切水果游戏',
             systemCode: 'fruit',
             systemName: '水果商店系统',
             isSub: true,
@@ -34,9 +34,53 @@ document.addEventListener('DOMContentLoaded', () => {
             tagClass: 'fruit-cutting',
             icon: '🍉'
         },
+        'snowman_store_page': {
+            code: 'snowman_store_page',
+            name: '雪人商店',
+            systemCode: 'snowman',
+            systemName: '雪人兄弟',
+            isSub: false,
+            parentName: '',
+            color: '#3b82f6',
+            tagClass: 'snowman-store',
+            icon: '⛄'
+        },
+        'snowman_game_page': {
+            code: 'snowman_game_page',
+            name: '雪人兄弟游戏',
+            systemCode: 'snowman',
+            systemName: '雪人兄弟',
+            isSub: true,
+            parentName: '雪人商店',
+            color: '#2563eb',
+            tagClass: 'snowman-game',
+            icon: '❄️'
+        },
+        'word_match_store_page': {
+            code: 'word_match_store_page',
+            name: '单词消消乐商店',
+            systemCode: 'word_match',
+            systemName: '单词消消乐',
+            isSub: false,
+            parentName: '',
+            color: '#10b981',
+            tagClass: 'word-match-store',
+            icon: '🏪'
+        },
+        'word_match_game_page': {
+            code: 'word_match_game_page',
+            name: '单词消消乐游戏',
+            systemCode: 'word_match',
+            systemName: '单词消消乐',
+            isSub: true,
+            parentName: '单词消消乐商店',
+            color: '#059669',
+            tagClass: 'word-match-game',
+            icon: '🧩'
+        },
         'card_album_page': {
             code: 'card_album_page',
-            name: '卡册中心',
+            name: '卡册小屋',
             systemCode: 'card',
             systemName: '卡册系统',
             isSub: false,
@@ -51,7 +95,7 @@ document.addEventListener('DOMContentLoaded', () => {
             systemCode: 'card',
             systemName: '卡册系统',
             isSub: true,
-            parentName: '卡册中心',
+            parentName: '卡册小屋',
             color: '#ec4899',
             tagClass: 'gacha-page',
             icon: '🎴'
@@ -77,11 +121,15 @@ document.addEventListener('DOMContentLoaded', () => {
         const clean = String(rawCode).toLowerCase().trim();
 
         // 1. 直接匹配已知页面 code
-        if (clean === 'game_center_page' || clean === 'game_center') return 'game_center_page';
-        if (clean === 'fruit_cutting_page' || clean === 'fruit_cutting') return 'fruit_cutting_page';
-        if (clean === 'fruit_store_page' || clean === 'fruit_store') return 'fruit_store_page';
-        if (clean === 'gacha_page' || clean === 'gacha' || clean === 'card_gacha' || clean === 'card_gacha_page') return 'gacha_page';
-        if (clean === 'card_album_page' || clean === 'card_album') return 'card_album_page';
+        if (clean === 'game_center_page' || clean === 'game_center' || clean === 'gamecenter') return 'game_center_page';
+        if (clean === 'fruit_cutting_page' || clean === 'fruit_cutting' || clean === 'fruitcutting') return 'fruit_cutting_page';
+        if (clean === 'fruit_store_page' || clean === 'fruit_store' || clean === 'fruitstore') return 'fruit_store_page';
+        if (clean === 'snowman_store_page' || clean === 'snowman_store' || clean === 'snowmanstore') return 'snowman_store_page';
+        if (clean === 'snowman_game_page' || clean === 'snowman_game' || clean === 'snowmangame') return 'snowman_game_page';
+        if (clean === 'word_match_store_page' || clean === 'word_match_store' || clean === 'wordmatchstore') return 'word_match_store_page';
+        if (clean === 'word_match_game_page' || clean === 'word_match_game' || clean === 'wordmatchgame') return 'word_match_game_page';
+        if (clean === 'gacha_page' || clean === 'gacha' || clean === 'gacha_page_draw_card' || clean === 'card_gacha' || clean === 'card_gacha_page' || clean === 'cardgacha') return 'gacha_page';
+        if (clean === 'card_album_page' || clean === 'card_album' || clean === 'cardalbum') return 'card_album_page';
         if (clean === 'e_bao_page' || clean === 'e_bao' || clean === 'ebao' || clean === 'ebao_page') return 'e_bao_page';
 
         if (GAME_CONFIGS[clean]) return clean;
@@ -92,6 +140,10 @@ document.addEventListener('DOMContentLoaded', () => {
         if (clean.includes('game') && clean.includes('center')) return 'game_center_page';
         if (clean.includes('fruit') && (clean.includes('cut') || clean.includes('slice'))) return 'fruit_cutting_page';
         if (clean.includes('fruit') && (clean.includes('store') || clean.includes('shop') || clean.includes('market'))) return 'fruit_store_page';
+        if (clean.includes('snowman') && (clean.includes('store') || clean.includes('shop'))) return 'snowman_store_page';
+        if (clean.includes('snowman') && (clean.includes('game') || clean.includes('play') || clean.includes('bros'))) return 'snowman_game_page';
+        if ((clean.includes('word_match') || (clean.includes('word') && clean.includes('match'))) && (clean.includes('game') || clean.includes('play'))) return 'word_match_game_page';
+        if (clean.includes('word_match') || (clean.includes('word') && clean.includes('match'))) return 'word_match_store_page';
         if (clean.includes('gacha') || (clean.includes('card') && (clean.includes('draw') || clean.includes('lottery')))) return 'gacha_page';
         if (clean.includes('card') && (clean.includes('album') || clean.includes('book'))) return 'card_album_page';
         if (clean.includes('ebao') || clean.includes('e_bao')) return 'e_bao_page';
@@ -186,6 +238,12 @@ document.addEventListener('DOMContentLoaded', () => {
     const fruitSystemCountEl = document.getElementById('fruitSystemCount');
     const fruitStoreCountEl = document.getElementById('fruitStoreCount');
     const fruitCuttingCountEl = document.getElementById('fruitCuttingCount');
+    const snowmanCountEl = document.getElementById('snowmanCount');
+    const snowmanStoreCountEl = document.getElementById('snowmanStoreCount');
+    const snowmanGameCountEl = document.getElementById('snowmanGameCount');
+    const wordMatchCountEl = document.getElementById('wordMatchCount');
+    const wordMatchStoreCountEl = document.getElementById('wordMatchStoreCount');
+    const wordMatchGameCountEl = document.getElementById('wordMatchGameCount');
     const cardSystemCountEl = document.getElementById('cardSystemCount');
     const cardAlbumCountEl = document.getElementById('cardAlbumCount');
     const cardGachaCountEl = document.getElementById('cardGachaCount');
@@ -315,6 +373,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const dashboardContainer = document.getElementById('dashboardContainer');
     const userDetailContainer = document.getElementById('userDetailContainer');
     const backToListBtn = document.getElementById('backToListBtn');
+    const detailRefreshBtn = document.getElementById('detailRefreshBtn');
+    let currentDetailUsername = null;
+    let dashboardChartsDirty = false;
     const detailCurrentDate = document.getElementById('detailCurrentDate');
     const detailAvatar = document.getElementById('detailAvatar');
     const detailStudentName = document.getElementById('detailStudentName');
@@ -323,6 +384,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const detailTeacherName = document.getElementById('detailTeacherName');
     const detailTotalCount = document.getElementById('detailTotalCount');
     const detailFruitCount = document.getElementById('detailFruitCount');
+    const detailSnowmanCount = document.getElementById('detailSnowmanCount');
+    const detailWordMatchCount = document.getElementById('detailWordMatchCount');
     const detailCardCount = document.getElementById('detailCardCount');
     const detailEbaoCount = document.getElementById('detailEbaoCount');
     const flowchartTracks = document.getElementById('flowchartTracks');
@@ -354,7 +417,10 @@ document.addEventListener('DOMContentLoaded', () => {
     // Charts instances
     let distributionChart = null;
     let hourlyTrendChart = null;
+    let hourlyTrendChartTheme = null;
     let topStudentsChart = null;
+    let topStudentsChartTheme = null;
+    let currentTop15Students = [];
 
     // 2. Initialize Date (using global DateManager)
     function initDate() {
@@ -868,6 +934,10 @@ document.addEventListener('DOMContentLoaded', () => {
                         game_center_page: 0,
                         fruit_store_page: 0,
                         fruit_cutting_page: 0,
+                        snowman_store_page: 0,
+                        snowman_game_page: 0,
+                        word_match_store_page: 0,
+                        word_match_game_page: 0,
                         card_album_page: 0,
                         gacha_page: 0,
                         e_bao_page: 0
@@ -942,6 +1012,10 @@ document.addEventListener('DOMContentLoaded', () => {
         let gameCenter = 0;
         let fruitCutting = 0;
         let fruitStore = 0;
+        let snowmanStore = 0;
+        let snowmanGame = 0;
+        let wordMatchStore = 0;
+        let wordMatchGame = 0;
         let cardGacha = 0;
         let cardAlbum = 0;
         let eBao = 0;
@@ -952,12 +1026,18 @@ document.addEventListener('DOMContentLoaded', () => {
             if (it.gameCode === 'game_center_page') gameCenter++;
             else if (it.gameCode === 'fruit_cutting_page') fruitCutting++;
             else if (it.gameCode === 'fruit_store_page') fruitStore++;
+            else if (it.gameCode === 'snowman_store_page') snowmanStore++;
+            else if (it.gameCode === 'snowman_game_page') snowmanGame++;
+            else if (it.gameCode === 'word_match_store_page') wordMatchStore++;
+            else if (it.gameCode === 'word_match_game_page') wordMatchGame++;
             else if (it.gameCode === 'gacha_page') cardGacha++;
             else if (it.gameCode === 'card_album_page') cardAlbum++;
             else if (it.gameCode === 'e_bao_page') eBao++;
         });
 
         const fruitSystem = fruitCutting + fruitStore;
+        const snowmanSystem = snowmanStore + snowmanGame;
+        const wordMatchSystem = wordMatchStore + wordMatchGame;
         const cardSystem = cardGacha + cardAlbum;
 
         if (activePlayersCountEl) activePlayersCountEl.textContent = activePlayers.toLocaleString();
@@ -974,6 +1054,14 @@ document.addEventListener('DOMContentLoaded', () => {
         if (fruitSystemCountEl) fruitSystemCountEl.textContent = fruitSystem.toLocaleString();
         if (fruitStoreCountEl) fruitStoreCountEl.textContent = `${fruitStore}次`;
         if (fruitCuttingCountEl) fruitCuttingCountEl.textContent = `${fruitCutting}次`;
+
+        if (snowmanCountEl) snowmanCountEl.textContent = snowmanSystem.toLocaleString();
+        if (snowmanStoreCountEl) snowmanStoreCountEl.textContent = `${snowmanStore}次`;
+        if (snowmanGameCountEl) snowmanGameCountEl.textContent = `${snowmanGame}次`;
+
+        if (wordMatchCountEl) wordMatchCountEl.textContent = wordMatchSystem.toLocaleString();
+        if (wordMatchStoreCountEl) wordMatchStoreCountEl.textContent = `${wordMatchStore}次`;
+        if (wordMatchGameCountEl) wordMatchGameCountEl.textContent = `${wordMatchGame}次`;
 
         if (cardSystemCountEl) cardSystemCountEl.textContent = cardSystem.toLocaleString();
         if (cardAlbumCountEl) cardAlbumCountEl.textContent = `${cardAlbum}次`;
@@ -1266,8 +1354,12 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     // Line Chart: 24h Hourly Trend with ECharts
-    function renderHourlyTrendChart() {
+    function renderHourlyTrendChart(silentUpdate = false) {
         if (!hourlyTrendCanvas || typeof echarts === 'undefined') return;
+        if (dashboardContainer && dashboardContainer.style.display === 'none') {
+            dashboardChartsDirty = true;
+            return;
+        }
 
         const hours = Array.from({ length: 24 }, (_, i) => `${String(i).padStart(2, '0')}:00`);
         const hourCounts = new Array(24).fill(0);
@@ -1308,16 +1400,36 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         }
 
-        if (hourlyTrendChart && !hourlyTrendChart.isDisposed()) {
-            hourlyTrendChart.dispose();
-        }
-
         const theme = window.ThemeManager ? window.ThemeManager.getTheme() : 'light';
         const colors = window.ThemeManager ? window.ThemeManager.getChartTheme(theme) : {};
 
-        hourlyTrendChart = echarts.init(hourlyTrendCanvas, theme === 'dark' ? 'dark' : null);
+        let needInit = !hourlyTrendChart || hourlyTrendChart.isDisposed() || hourlyTrendChartTheme !== theme;
+        if (needInit) {
+            if (hourlyTrendChart && !hourlyTrendChart.isDisposed()) {
+                hourlyTrendChart.dispose();
+            }
+            hourlyTrendChart = echarts.init(hourlyTrendCanvas, theme === 'dark' ? 'dark' : null);
+            hourlyTrendChartTheme = theme;
+
+            // 点击折线节点或整点区域均可筛选对应整点时段（仅初始化绑定一次）
+            hourlyTrendChart.on('click', (params) => {
+                if (typeof params.dataIndex === 'number' && params.dataIndex >= 0 && params.dataIndex < 24) {
+                    activateExactHourFilter(params.dataIndex);
+                }
+            });
+            hourlyTrendChart.getZr().on('click', (params) => {
+                const pointInPixel = [params.offsetX, params.offsetY];
+                if (hourlyTrendChart.containPixel('grid', pointInPixel)) {
+                    const xIndex = hourlyTrendChart.convertFromPixel({ seriesIndex: 0 }, pointInPixel)[0];
+                    if (typeof xIndex === 'number' && xIndex >= 0 && xIndex < 24) {
+                        activateExactHourFilter(Math.round(xIndex));
+                    }
+                }
+            });
+        }
 
         const option = {
+            animation: !silentUpdate,
             backgroundColor: 'transparent',
             tooltip: {
                 trigger: 'axis',
@@ -1380,28 +1492,16 @@ document.addEventListener('DOMContentLoaded', () => {
             }]
         };
 
-        hourlyTrendChart.setOption(option);
-
-        // 点击折线节点或整点区域均可筛选对应整点时段
-        hourlyTrendChart.on('click', (params) => {
-            if (typeof params.dataIndex === 'number' && params.dataIndex >= 0 && params.dataIndex < 24) {
-                activateExactHourFilter(params.dataIndex);
-            }
-        });
-        hourlyTrendChart.getZr().on('click', (params) => {
-            const pointInPixel = [params.offsetX, params.offsetY];
-            if (hourlyTrendChart.containPixel('grid', pointInPixel)) {
-                const xIndex = hourlyTrendChart.convertFromPixel({ seriesIndex: 0 }, pointInPixel)[0];
-                if (typeof xIndex === 'number' && xIndex >= 0 && xIndex < 24) {
-                    activateExactHourFilter(Math.round(xIndex));
-                }
-            }
-        });
+        hourlyTrendChart.setOption(option, { notMerge: true });
     }
 
     // Bar Chart: Top Students by Game Center Duration with ECharts
-    function renderTopStudentsBar() {
+    function renderTopStudentsBar(silentUpdate = false) {
         if (!topStudentsCanvas || typeof echarts === 'undefined') return;
+        if (dashboardContainer && dashboardContainer.style.display === 'none') {
+            dashboardChartsDirty = true;
+            return;
+        }
 
         // 按游戏中心累计时长降序取 Top 15
         const top15 = [...studentSummaryList]
@@ -1411,6 +1511,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 return (b.totalCount || 0) - (a.totalCount || 0);
             })
             .slice(0, 15);
+        currentTop15Students = top15;
 
         const labels = top15.map(s => s.studentName !== '-' ? s.studentName : s.username);
         // 时长显示成分钟 (秒 / 60，保留1位小数)
@@ -1419,16 +1520,28 @@ document.addEventListener('DOMContentLoaded', () => {
             return Math.round((sec / 60) * 10) / 10;
         });
 
-        if (topStudentsChart && !topStudentsChart.isDisposed()) {
-            topStudentsChart.dispose();
-        }
-
         const theme = window.ThemeManager ? window.ThemeManager.getTheme() : 'light';
         const colors = window.ThemeManager ? window.ThemeManager.getChartTheme(theme) : {};
 
-        topStudentsChart = echarts.init(topStudentsCanvas, theme === 'dark' ? 'dark' : null);
+        let needInit = !topStudentsChart || topStudentsChart.isDisposed() || topStudentsChartTheme !== theme;
+        if (needInit) {
+            if (topStudentsChart && !topStudentsChart.isDisposed()) {
+                topStudentsChart.dispose();
+            }
+            topStudentsChart = echarts.init(topStudentsCanvas, theme === 'dark' ? 'dark' : null);
+            topStudentsChartTheme = theme;
+            topStudentsChart.on('click', (params) => {
+                if (params.dataIndex >= 0 && params.dataIndex < currentTop15Students.length) {
+                    const student = currentTop15Students[params.dataIndex];
+                    if (student && student.username) {
+                        showUserGameDetail(student.username);
+                    }
+                }
+            });
+        }
 
         const option = {
+            animation: !silentUpdate,
             backgroundColor: 'transparent',
             tooltip: {
                 trigger: 'axis',
@@ -1496,15 +1609,7 @@ document.addEventListener('DOMContentLoaded', () => {
             }]
         };
 
-        topStudentsChart.setOption(option);
-        topStudentsChart.on('click', (params) => {
-            if (params.dataIndex >= 0 && params.dataIndex < top15.length) {
-                const student = top15[params.dataIndex];
-                if (student && student.username) {
-                    showUserGameDetail(student.username);
-                }
-            }
-        });
+        topStudentsChart.setOption(option, { notMerge: true });
     }
 
     // Render Earliest User Spotlight Banner above Table
@@ -1668,6 +1773,10 @@ document.addEventListener('DOMContentLoaded', () => {
                 let matchGame = true;
                 if (selectedGame === 'group_fruit') {
                     matchGame = ((s.gameCounts.fruit_cutting_page || 0) + (s.gameCounts.fruit_store_page || 0)) > 0;
+                } else if (selectedGame === 'group_snowman') {
+                    matchGame = ((s.gameCounts.snowman_store_page || 0) + (s.gameCounts.snowman_game_page || 0)) > 0;
+                } else if (selectedGame === 'group_word_match') {
+                    matchGame = ((s.gameCounts.word_match_store_page || 0) + (s.gameCounts.word_match_game_page || 0)) > 0;
                 } else if (selectedGame === 'group_card') {
                     matchGame = ((s.gameCounts.gacha_page || 0) + (s.gameCounts.card_album_page || 0)) > 0;
                 } else if (selectedGame !== 'all') {
@@ -1743,6 +1852,10 @@ document.addEventListener('DOMContentLoaded', () => {
                 let matchGame = true;
                 if (selectedGame === 'group_fruit') {
                     matchGame = it.gameCfg.systemCode === 'fruit' || it.gameCode === 'fruit_store_page' || it.gameCode === 'fruit_cutting_page';
+                } else if (selectedGame === 'group_snowman') {
+                    matchGame = it.gameCfg.systemCode === 'snowman' || it.gameCode === 'snowman_store_page' || it.gameCode === 'snowman_game_page';
+                } else if (selectedGame === 'group_word_match') {
+                    matchGame = it.gameCfg.systemCode === 'word_match' || it.gameCode === 'word_match_store_page' || it.gameCode === 'word_match_game_page';
                 } else if (selectedGame === 'group_card') {
                     matchGame = it.gameCfg.systemCode === 'card' || it.gameCode === 'gacha_page' || it.gameCode === 'card_album_page';
                 } else if (selectedGame !== 'all') {
@@ -1808,6 +1921,18 @@ document.addEventListener('DOMContentLoaded', () => {
             if (s.gameCounts.fruit_cutting_page > 0) {
                 pillsHtml += `<span class="pill fruit">🍉 切水果: ${s.gameCounts.fruit_cutting_page}</span>`;
             }
+            if (s.gameCounts.snowman_store_page > 0) {
+                pillsHtml += `<span class="pill snowman">⛄ 雪人商店: ${s.gameCounts.snowman_store_page}</span>`;
+            }
+            if (s.gameCounts.snowman_game_page > 0) {
+                pillsHtml += `<span class="pill snowman">❄️ 雪人游戏: ${s.gameCounts.snowman_game_page}</span>`;
+            }
+            if (s.gameCounts.word_match_store_page > 0) {
+                pillsHtml += `<span class="pill word-match">🏪 消消乐商店: ${s.gameCounts.word_match_store_page}</span>`;
+            }
+            if (s.gameCounts.word_match_game_page > 0) {
+                pillsHtml += `<span class="pill word-match">🧩 消消乐游戏: ${s.gameCounts.word_match_game_page}</span>`;
+            }
             if (s.gameCounts.card_album_page > 0) {
                 pillsHtml += `<span class="pill card">📖 卡册: ${s.gameCounts.card_album_page}</span>`;
             }
@@ -1820,7 +1945,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
             // 其他页面扩展标签
             Object.keys(s.gameCounts || {}).forEach(k => {
-                if (!['game_center_page', 'fruit_store_page', 'fruit_cutting_page', 'card_album_page', 'gacha_page', 'e_bao_page'].includes(k) && s.gameCounts[k] > 0) {
+                if (!['game_center_page', 'fruit_store_page', 'fruit_cutting_page', 'snowman_store_page', 'snowman_game_page', 'word_match_store_page', 'word_match_game_page', 'card_album_page', 'gacha_page', 'e_bao_page'].includes(k) && s.gameCounts[k] > 0) {
                     const cfg = getGameConfig(k);
                     pillsHtml += `<span class="pill other">${cfg.name}: ${s.gameCounts[k]}</span>`;
                 }
@@ -2329,9 +2454,9 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         await Promise.all(workers);
 
-        // Update charts top students & hourly trend with parsed names
-        renderTopStudentsBar();
-        renderHourlyTrendChart();
+        // Update charts top students & hourly trend silently with parsed names
+        renderTopStudentsBar(true);
+        renderHourlyTrendChart(true);
         renderStats();
         applyFiltersAndRender();
     }
@@ -2415,6 +2540,18 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (info.diamondNum !== null && info.diamondNum !== undefined) assetHtml.push(`<span class="asset-chip diamond">💎 ${info.diamondNum}</span>`);
                 assetsCell.innerHTML = assetHtml.length > 0 ? assetHtml.join(' ') : '<span style="color:#9ca3af;">-</span>';
             }
+
+            const locCell = row.querySelector('.location-cell');
+            if (locCell && info.locationInfo && info.locationInfo.latitude !== null && info.locationInfo.latitude !== '' && info.locationInfo.longitude !== null && info.locationInfo.longitude !== '') {
+                locCell.innerHTML = `
+                    <button class="dau-loc-tag-btn" data-username="${username}" data-action="locateMap" title="点击在地图上查看位置：${info.locationInfo.latitude}, ${info.locationInfo.longitude}">
+                        <svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor">
+                            <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/>
+                        </svg>
+                        <span>定位</span>
+                    </button>
+                `;
+            }
         });
 
         // Live update DOM cells in Logs Table
@@ -2426,10 +2563,21 @@ document.addEventListener('DOMContentLoaded', () => {
                 const schoolCell = row.querySelector('.school-name-val');
                 const cardTypeCell = row.querySelector('.card-type-val');
                 const deviceCell = row.querySelector('.device-val');
+                const locCell = row.querySelector('.location-cell');
                 if (nameCell && info.studentName && info.studentName !== '-') nameCell.textContent = info.studentName;
                 if (schoolCell && info.schoolName && info.schoolName !== '-') schoolCell.textContent = info.schoolName;
                 if (cardTypeCell && cardTypeBadgeHtml) cardTypeCell.innerHTML = cardTypeBadgeHtml;
                 if (deviceCell && info.deviceName && info.deviceName !== '-') deviceCell.textContent = info.deviceName;
+                if (locCell && info.locationInfo && info.locationInfo.latitude !== null && info.locationInfo.latitude !== '' && info.locationInfo.longitude !== null && info.locationInfo.longitude !== '') {
+                    locCell.innerHTML = `
+                        <button class="dau-loc-tag-btn" data-key="${k}" data-action="locateMap" title="点击在地图上查看位置：${info.locationInfo.latitude}, ${info.locationInfo.longitude}">
+                            <svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor">
+                                <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/>
+                            </svg>
+                            <span>定位</span>
+                        </button>
+                    `;
+                }
             }
         });
 
@@ -2440,9 +2588,20 @@ document.addEventListener('DOMContentLoaded', () => {
                 const nameCell = row.querySelector('.student-name-val');
                 const schoolCell = row.querySelector('.school-name-val');
                 const cardTypeCell = row.querySelector('.card-type-val');
+                const locCell = row.querySelector('.location-cell');
                 if (nameCell && info.studentName && info.studentName !== '-') nameCell.textContent = info.studentName;
                 if (schoolCell && info.schoolName && info.schoolName !== '-') schoolCell.textContent = info.schoolName;
                 if (cardTypeCell && cardTypeBadgeHtml) cardTypeCell.innerHTML = cardTypeBadgeHtml;
+                if (locCell && info.locationInfo && info.locationInfo.latitude !== null && info.locationInfo.latitude !== '' && info.locationInfo.longitude !== null && info.locationInfo.longitude !== '') {
+                    locCell.innerHTML = `
+                        <button class="dau-loc-tag-btn" data-username="${username}" data-action="locateMap" title="点击在地图上查看位置：${info.locationInfo.latitude}, ${info.locationInfo.longitude}">
+                            <svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor">
+                                <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/>
+                            </svg>
+                            <span>定位</span>
+                        </button>
+                    `;
+                }
             });
         }
     }
@@ -2567,7 +2726,7 @@ document.addEventListener('DOMContentLoaded', () => {
     async function resolveDauUserDetailsAsync() {
         if (!ossClient || dauUsersList.length === 0) return;
 
-        const usersToFetch = dauUsersList.filter(u => !userToInfoCache[u.username] || u.deviceName === '-');
+        const usersToFetch = dauUsersList.filter(u => !userToInfoCache[u.username] || !userToInfoCache[u.username].locationInfo || u.deviceName === '-');
         if (usersToFetch.length === 0) return;
 
         const concurrency = 12;
@@ -2632,9 +2791,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         await Promise.all(workers);
 
-        if (currentView === 'dauTimeSlot') {
-            applyFiltersAndRender();
-        }
+        applyFiltersAndRender();
     }
 
     // 11. Student Game Detail & Flowchart View Logic
@@ -2643,6 +2800,16 @@ document.addEventListener('DOMContentLoaded', () => {
             userDetailContainer.style.display = 'none';
             dashboardContainer.style.display = 'flex';
             window.scrollTo({ top: 0, behavior: 'smooth' });
+            requestAnimationFrame(() => {
+                if (dashboardChartsDirty) {
+                    dashboardChartsDirty = false;
+                    renderCharts();
+                } else {
+                    if (distributionChart && !distributionChart.isDisposed()) distributionChart.resize();
+                    if (hourlyTrendChart && !hourlyTrendChart.isDisposed()) hourlyTrendChart.resize();
+                    if (topStudentsChart && !topStudentsChart.isDisposed()) topStudentsChart.resize();
+                }
+            });
         }
     }
 
@@ -2654,6 +2821,107 @@ document.addEventListener('DOMContentLoaded', () => {
                 hideUserGameDetailView();
             }
         });
+    }
+
+    async function refreshSingleStudentDetail() {
+        const username = currentDetailUsername;
+        if (!username || !detailRefreshBtn) return;
+
+        const labelSpan = detailRefreshBtn.querySelector('span');
+        detailRefreshBtn.classList.add('loading');
+        detailRefreshBtn.disabled = true;
+        if (labelSpan) labelSpan.textContent = '刷新中...';
+
+        try {
+            if (ossClient) {
+                const dateStr = reportDateInput.value;
+                const formattedDate = dateStr.replace(/-/g, '_');
+                const userPrefix = `usertemp/xuelianxitong/${formattedDate}/page_track/${username}/`;
+
+                let objects = [];
+                let marker = null;
+                do {
+                    const listParams = { prefix: userPrefix, 'max-keys': 1000 };
+                    if (marker) listParams.marker = marker;
+                    const res = await ossClient.list(listParams);
+                    objects = objects.concat(res.objects || []);
+                    marker = res.isTruncated ? res.nextMarker : null;
+                } while (marker);
+
+                objects = objects.filter(o => o.name && o.name.endsWith('.json'));
+
+                // 保留已有解析缓存，只增量拉取新增或变更的文件
+                const existingMap = {};
+                rawObjectsList.forEach(it => {
+                    if (it.username === username) existingMap[it.key] = it;
+                });
+
+                const userInfo = userToInfoCache[username] || {};
+                const refreshedItems = objects.map(obj => {
+                    const prev = existingMap[obj.name];
+                    if (prev && prev.size === obj.size && prev.lastModified === obj.lastModified) {
+                        return prev;
+                    }
+                    const parts = obj.name.split('/');
+                    const trackIdx = parts.indexOf('page_track');
+                    const fileName = trackIdx !== -1 ? (parts[trackIdx + 2] || '') : obj.name.split('/').pop();
+                    const { rawGameCode, timeInfo, durationSec } = extractPageAndReportTimeFromFileName(fileName, obj.lastModified);
+                    const gameCode = resolveGameCode(rawGameCode);
+                    const gameCfg = getGameConfig(gameCode, rawGameCode);
+                    return {
+                        key: obj.name,
+                        username: username,
+                        studentName: userInfo.studentName || '-',
+                        schoolName: userInfo.schoolName || '-',
+                        teacherName: userInfo.teacherName || '-',
+                        grade: userInfo.grade || '-',
+                        userNo: userInfo.userNo || '-',
+                        coin: userInfo.coin || null,
+                        diamondNum: userInfo.diamondNum || null,
+                        serviceName: userInfo.serviceName || '-',
+                        deviceName: userInfo.deviceName || '-',
+                        platformVersion: userInfo.platformVersion || '-',
+                        locationInfo: userInfo.locationInfo || null,
+                        gameCode: gameCode,
+                        gameCfg: gameCfg,
+                        fileName: fileName,
+                        fullCnTime: timeInfo.fullCnTime,
+                        shortCnTime: timeInfo.shortCnTime,
+                        timeStr: timeInfo.timeStr,
+                        hour: timeInfo.hour,
+                        sortKey: timeInfo.sortKey,
+                        reportTime: timeInfo.fullCnTime,
+                        durationSec: durationSec || 0,
+                        durationText: (durationSec && durationSec > 0) ? formatDuration(durationSec) : '-',
+                        enterTime: null,
+                        leaveTime: null,
+                        action: 'page_view',
+                        pageTitle: gameCfg.name,
+                        size: obj.size,
+                        lastModified: obj.lastModified,
+                        parsedData: null
+                    };
+                });
+
+                rawObjectsList = rawObjectsList.filter(it => it.username !== username).concat(refreshedItems);
+                aggregateStudentSummary();
+                renderStats();
+                dashboardChartsDirty = true;
+                applyFiltersAndRender();
+            }
+
+            await showUserGameDetail(username, true);
+        } catch (e) {
+            console.error('Failed to refresh single student detail:', e);
+        } finally {
+            detailRefreshBtn.classList.remove('loading');
+            detailRefreshBtn.disabled = false;
+            if (labelSpan) labelSpan.textContent = '刷新数据';
+        }
+    }
+
+    if (detailRefreshBtn) {
+        detailRefreshBtn.addEventListener('click', refreshSingleStudentDetail);
     }
 
     // 监听浏览器后退/前进按钮，实现学生详情与列表视图无缝切换
@@ -2680,6 +2948,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         dashboardContainer.style.display = 'none';
         userDetailContainer.style.display = 'flex';
+        currentDetailUsername = username;
         window.scrollTo({ top: 0, behavior: 'smooth' });
 
         if (detailCurrentDate) {
@@ -2706,6 +2975,10 @@ document.addEventListener('DOMContentLoaded', () => {
                 game_center_page: 0,
                 fruit_store_page: 0,
                 fruit_cutting_page: 0,
+                snowman_store_page: 0,
+                snowman_game_page: 0,
+                word_match_store_page: 0,
+                word_match_game_page: 0,
                 card_album_page: 0,
                 gacha_page: 0,
                 e_bao_page: 0
@@ -2749,6 +3022,8 @@ document.addEventListener('DOMContentLoaded', () => {
         // Count totals
         const gameCenterTotal = userSummary.gameCounts.game_center_page || 0;
         const fruitTotal = (userSummary.gameCounts.fruit_store_page || 0) + (userSummary.gameCounts.fruit_cutting_page || 0);
+        const snowmanTotal = (userSummary.gameCounts.snowman_store_page || 0) + (userSummary.gameCounts.snowman_game_page || 0);
+        const wordMatchTotal = (userSummary.gameCounts.word_match_store_page || 0) + (userSummary.gameCounts.word_match_game_page || 0);
         const cardTotal = (userSummary.gameCounts.card_album_page || 0) + (userSummary.gameCounts.gacha_page || 0);
         const ebaoTotal = userSummary.gameCounts.e_bao_page || 0;
 
@@ -2757,6 +3032,10 @@ document.addEventListener('DOMContentLoaded', () => {
         // 核心规则：学生行为详情页面中时长通过计算各模块数据中 durationSec 这个值来统计
         let gameCenterDuration = 0;
         let fruitStoreDuration = 0;
+        let snowmanStoreDuration = 0;
+        let snowmanGameDuration = 0;
+        let wordMatchStoreDuration = 0;
+        let wordMatchGameDuration = 0;
         let cardAlbumDuration = 0;
         let ebaoDuration = 0;
 
@@ -2765,12 +3044,23 @@ document.addEventListener('DOMContentLoaded', () => {
                 gameCenterDuration += (it.durationSec || 0);
             } else if (it.gameCode === 'fruit_store_page') {
                 fruitStoreDuration += (it.durationSec || 0);
+            } else if (it.gameCode === 'snowman_store_page') {
+                snowmanStoreDuration += (it.durationSec || 0);
+            } else if (it.gameCode === 'snowman_game_page') {
+                snowmanGameDuration += (it.durationSec || 0);
+            } else if (it.gameCode === 'word_match_store_page') {
+                wordMatchStoreDuration += (it.durationSec || 0);
+            } else if (it.gameCode === 'word_match_game_page') {
+                wordMatchGameDuration += (it.durationSec || 0);
             } else if (it.gameCode === 'card_album_page') {
                 cardAlbumDuration += (it.durationSec || 0);
             } else if (it.gameCode === 'e_bao_page') {
                 ebaoDuration += (it.durationSec || 0);
             }
         });
+
+        const snowmanDuration = snowmanStoreDuration > 0 ? snowmanStoreDuration : snowmanGameDuration;
+        const wordMatchDuration = wordMatchStoreDuration > 0 ? wordMatchStoreDuration : wordMatchGameDuration;
 
         const detailTotalDuration = document.getElementById('detailTotalDuration');
         if (detailTotalDuration) {
@@ -2783,6 +3073,14 @@ document.addEventListener('DOMContentLoaded', () => {
         if (detailFruitCount) {
             const fruitDurText = fruitStoreDuration > 0 ? ` · ⏱️${formatDuration(fruitStoreDuration)}` : '';
             detailFruitCount.innerHTML = `${fruitTotal}次 <span style="font-size:12px; font-weight:normal; color:#6b7280;">(商店:${userSummary.gameCounts.fruit_store_page || 0} / 切水果:${userSummary.gameCounts.fruit_cutting_page || 0}${fruitDurText})</span>`;
+        }
+        if (detailSnowmanCount) {
+            const snowmanDurText = snowmanDuration > 0 ? ` · ⏱️${formatDuration(snowmanDuration)}` : '';
+            detailSnowmanCount.innerHTML = `${snowmanTotal}次 <span style="font-size:12px; font-weight:normal; color:#6b7280;">(商店:${userSummary.gameCounts.snowman_store_page || 0} / 游戏:${userSummary.gameCounts.snowman_game_page || 0}${snowmanDurText})</span>`;
+        }
+        if (detailWordMatchCount) {
+            const wordMatchDurText = wordMatchDuration > 0 ? ` · ⏱️${formatDuration(wordMatchDuration)}` : '';
+            detailWordMatchCount.innerHTML = `${wordMatchTotal}次 <span style="font-size:12px; font-weight:normal; color:#6b7280;">(商店:${userSummary.gameCounts.word_match_store_page || 0} / 游戏:${userSummary.gameCounts.word_match_game_page || 0}${wordMatchDurText})</span>`;
         }
         if (detailCardCount) {
             const cardDurText = cardAlbumDuration > 0 ? ` · ⏱️${formatDuration(cardAlbumDuration)}` : '';
@@ -2867,6 +3165,10 @@ document.addEventListener('DOMContentLoaded', () => {
         // 核心规则：学生行为详情页面中时长统计更新
         let gameCenterDuration = 0;
         let fruitStoreDuration = 0;
+        let snowmanStoreDuration = 0;
+        let snowmanGameDuration = 0;
+        let wordMatchStoreDuration = 0;
+        let wordMatchGameDuration = 0;
         let cardAlbumDuration = 0;
         let ebaoDuration = 0;
         let totalDuration = 0;
@@ -2877,12 +3179,23 @@ document.addEventListener('DOMContentLoaded', () => {
                 gameCenterDuration += (it.durationSec || 0);
             } else if (it.gameCode === 'fruit_store_page') {
                 fruitStoreDuration += (it.durationSec || 0);
+            } else if (it.gameCode === 'snowman_store_page') {
+                snowmanStoreDuration += (it.durationSec || 0);
+            } else if (it.gameCode === 'snowman_game_page') {
+                snowmanGameDuration += (it.durationSec || 0);
+            } else if (it.gameCode === 'word_match_store_page') {
+                wordMatchStoreDuration += (it.durationSec || 0);
+            } else if (it.gameCode === 'word_match_game_page') {
+                wordMatchGameDuration += (it.durationSec || 0);
             } else if (it.gameCode === 'card_album_page') {
                 cardAlbumDuration += (it.durationSec || 0);
             } else if (it.gameCode === 'e_bao_page') {
                 ebaoDuration += (it.durationSec || 0);
             }
         });
+
+        const snowmanDuration = snowmanStoreDuration > 0 ? snowmanStoreDuration : snowmanGameDuration;
+        const wordMatchDuration = wordMatchStoreDuration > 0 ? wordMatchStoreDuration : wordMatchGameDuration;
 
         const userSummary = studentSummaryList.find(s => s.username === username);
         if (userSummary) {
@@ -2898,6 +3211,14 @@ document.addEventListener('DOMContentLoaded', () => {
         if (detailFruitCount && userSummary) {
             const fruitDurText = fruitStoreDuration > 0 ? ` · ⏱️${formatDuration(fruitStoreDuration)}` : '';
             detailFruitCount.innerHTML = `${(userSummary.gameCounts.fruit_store_page || 0) + (userSummary.gameCounts.fruit_cutting_page || 0)}次 <span style="font-size:12px; font-weight:normal; color:#6b7280;">(商店:${userSummary.gameCounts.fruit_store_page || 0} / 切水果:${userSummary.gameCounts.fruit_cutting_page || 0}${fruitDurText})</span>`;
+        }
+        if (detailSnowmanCount && userSummary) {
+            const snowmanDurText = snowmanDuration > 0 ? ` · ⏱️${formatDuration(snowmanDuration)}` : '';
+            detailSnowmanCount.innerHTML = `${(userSummary.gameCounts.snowman_store_page || 0) + (userSummary.gameCounts.snowman_game_page || 0)}次 <span style="font-size:12px; font-weight:normal; color:#6b7280;">(商店:${userSummary.gameCounts.snowman_store_page || 0} / 游戏:${userSummary.gameCounts.snowman_game_page || 0}${snowmanDurText})</span>`;
+        }
+        if (detailWordMatchCount && userSummary) {
+            const wordMatchDurText = wordMatchDuration > 0 ? ` · ⏱️${formatDuration(wordMatchDuration)}` : '';
+            detailWordMatchCount.innerHTML = `${(userSummary.gameCounts.word_match_store_page || 0) + (userSummary.gameCounts.word_match_game_page || 0)}次 <span style="font-size:12px; font-weight:normal; color:#6b7280;">(商店:${userSummary.gameCounts.word_match_store_page || 0} / 游戏:${userSummary.gameCounts.word_match_game_page || 0}${wordMatchDurText})</span>`;
         }
         if (detailCardCount && userSummary) {
             const cardDurText = cardAlbumDuration > 0 ? ` · ⏱️${formatDuration(cardAlbumDuration)}` : '';
@@ -2923,17 +3244,23 @@ document.addEventListener('DOMContentLoaded', () => {
             return;
         }
 
-        // 分组为四大独立业务线路：
+        // 分组为六大独立业务线路：
         // 0. 游戏中心主入口
         const gameCenterItems = items.filter(it => it.gameCode === 'game_center_page' || it.gameCfg.systemCode === 'game_center');
         // 1. 水果商店系统 (含水果商店主页及切水果核心玩法)
         const fruitItems = items.filter(it => it.gameCfg.systemCode === 'fruit' || it.gameCode === 'fruit_store_page' || it.gameCode === 'fruit_cutting_page');
-        // 2. 卡册系统 (含卡册主页及抽卡玩法)
+        // 2. 雪人兄弟 (含雪人商店主页及雪人兄弟局内游戏)
+        const snowmanItems = items.filter(it => it.gameCfg.systemCode === 'snowman' || it.gameCode === 'snowman_store_page' || it.gameCode === 'snowman_game_page');
+        // 3. 单词消消乐 (含单词消消乐商店及单词消消乐局内游戏)
+        const wordMatchItems = items.filter(it => it.gameCfg.systemCode === 'word_match' || it.gameCode === 'word_match_store_page' || it.gameCode === 'word_match_game_page');
+        // 4. 卡册系统 (含卡册主页及抽卡玩法)
         const cardItems = items.filter(it => it.gameCfg.systemCode === 'card' || it.gameCode === 'card_album_page' || it.gameCode === 'gacha_page');
-        // 3. E宝与其他游戏
+        // 5. E宝与其他游戏
         const otherItems = items.filter(it =>
             it.gameCode !== 'game_center_page' &&
             it.gameCfg.systemCode !== 'fruit' && it.gameCode !== 'fruit_store_page' && it.gameCode !== 'fruit_cutting_page' &&
+            it.gameCfg.systemCode !== 'snowman' && it.gameCode !== 'snowman_store_page' && it.gameCode !== 'snowman_game_page' &&
+            it.gameCfg.systemCode !== 'word_match' && it.gameCode !== 'word_match_store_page' && it.gameCode !== 'word_match_game_page' &&
             it.gameCfg.systemCode !== 'card' && it.gameCode !== 'card_album_page' && it.gameCode !== 'gacha_page'
         );
 
@@ -2954,7 +3281,31 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         });
 
-        // 2. 卡册系统：统计卡册中心 (card_album_page) 文件的时长加起来
+        // 2. 雪人兄弟：优先统计雪人商店 (snowman_store_page)，若无商店记录则取局内页时长，避免父子叠加重复计算
+        let snowmanStoreDuration = 0;
+        let snowmanGameDuration = 0;
+        snowmanItems.forEach(it => {
+            if (it.gameCode === 'snowman_store_page') {
+                snowmanStoreDuration += (it.durationSec || 0);
+            } else if (it.gameCode === 'snowman_game_page') {
+                snowmanGameDuration += (it.durationSec || 0);
+            }
+        });
+        const snowmanDuration = snowmanStoreDuration > 0 ? snowmanStoreDuration : snowmanGameDuration;
+
+        // 3. 单词消消乐：优先统计商店页 (word_match_store_page)，若无商店记录则取局内页时长，避免父子叠加重复计算
+        let wordMatchStoreDuration = 0;
+        let wordMatchGameDuration = 0;
+        wordMatchItems.forEach(it => {
+            if (it.gameCode === 'word_match_store_page') {
+                wordMatchStoreDuration += (it.durationSec || 0);
+            } else if (it.gameCode === 'word_match_game_page') {
+                wordMatchGameDuration += (it.durationSec || 0);
+            }
+        });
+        const wordMatchDuration = wordMatchStoreDuration > 0 ? wordMatchStoreDuration : wordMatchGameDuration;
+
+        // 4. 卡册系统：统计卡册中心 (card_album_page) 文件的时长加起来
         let cardAlbumDuration = 0;
         cardItems.forEach(it => {
             if (it.gameCode === 'card_album_page') {
@@ -2962,7 +3313,7 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         });
 
-        // 3. E宝与其它游戏：直接统计该线路下所有页面的时长
+        // 5. E宝与其它游戏：直接统计该线路下所有页面的时长
         let otherDuration = 0;
         otherItems.forEach(it => {
             otherDuration += (it.durationSec || 0);
@@ -2988,9 +3339,27 @@ document.addEventListener('DOMContentLoaded', () => {
                 durationLabel: '水果商店时长'
             },
             {
+                code: 'snowman',
+                title: '⛄ 线路三：雪人兄弟',
+                subtag: '包含：雪人商店、雪人兄弟游戏 (核心玩法)',
+                cssClass: 'snowman-track',
+                items: snowmanItems,
+                durationSec: snowmanDuration,
+                durationLabel: '雪人兄弟时长'
+            },
+            {
+                code: 'word_match',
+                title: '🧩 线路四：单词消消乐',
+                subtag: '包含：单词消消乐商店、单词消消乐游戏 (核心玩法)',
+                cssClass: 'word-match-track',
+                items: wordMatchItems,
+                durationSec: wordMatchDuration,
+                durationLabel: '单词消消乐时长'
+            },
+            {
                 code: 'card',
-                title: '🎴 线路三：卡册系统',
-                subtag: '包含：卡册中心主页、抽卡页面 (抽卡玩法)',
+                title: '🎴 线路五：卡册系统',
+                subtag: '包含：卡册小屋主页、抽卡页面 (抽卡玩法)',
                 cssClass: 'card-track',
                 items: cardItems,
                 durationSec: cardAlbumDuration,
@@ -2998,7 +3367,7 @@ document.addEventListener('DOMContentLoaded', () => {
             },
             {
                 code: 'other',
-                title: '🤖 线路四：E宝与其它游戏',
+                title: '🤖 线路六：E宝与其它游戏',
                 subtag: '包含：E宝独立答题与拓展页面',
                 cssClass: 'ebao-track',
                 items: otherItems,
@@ -3042,6 +3411,10 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (it.gameCode === 'game_center_page') actionIcon = '🕹️';
                 else if (it.gameCode === 'fruit_cutting_page') actionIcon = '🍉';
                 else if (it.gameCode === 'fruit_store_page') actionIcon = '🏪';
+                else if (it.gameCode === 'snowman_store_page') actionIcon = '⛄';
+                else if (it.gameCode === 'snowman_game_page') actionIcon = '❄️';
+                else if (it.gameCode === 'word_match_store_page') actionIcon = '🏪';
+                else if (it.gameCode === 'word_match_game_page') actionIcon = '🧩';
                 else if (it.gameCode === 'gacha_page') actionIcon = '🎴';
                 else if (it.gameCode === 'card_album_page') actionIcon = '📖';
                 else if (it.gameCode === 'e_bao_page') actionIcon = '🤖';
@@ -3385,8 +3758,12 @@ document.addEventListener('DOMContentLoaded', () => {
                 '累计停留时长': s.totalDurationSec > 0 ? formatDuration(s.totalDurationSec) : '0秒',
                 '游戏中心次数': s.gameCounts.game_center_page || 0,
                 '水果商店次数': s.gameCounts.fruit_store_page || 0,
-                '切水果次数': s.gameCounts.fruit_cutting_page || 0,
-                '卡册中心次数': s.gameCounts.card_album_page || 0,
+                '切水果游戏次数': s.gameCounts.fruit_cutting_page || 0,
+                '雪人商店次数': s.gameCounts.snowman_store_page || 0,
+                '雪人兄弟游戏次数': s.gameCounts.snowman_game_page || 0,
+                '单词消消乐商店次数': s.gameCounts.word_match_store_page || 0,
+                '单词消消乐游戏次数': s.gameCounts.word_match_game_page || 0,
+                '卡册小屋次数': s.gameCounts.card_album_page || 0,
                 '抽卡次数': s.gameCounts.gacha_page || 0,
                 'E宝游戏次数': s.gameCounts.e_bao_page || 0,
                 '最后活动时间': s.lastTime
@@ -3465,11 +3842,15 @@ document.addEventListener('DOMContentLoaded', () => {
             };
         });
 
-        // 覆盖用户指定的5大核心页面 + E宝页面
+        // 覆盖所有已上报游戏页面 (10个核心页面)
         const gamePages = [
             'game_center_page',
             'fruit_store_page',
             'fruit_cutting_page',
+            'snowman_store_page',
+            'snowman_game_page',
+            'word_match_store_page',
+            'word_match_game_page',
             'card_album_page',
             'gacha_page',
             'e_bao_page'
@@ -3508,11 +3889,15 @@ document.addEventListener('DOMContentLoaded', () => {
             const user = mockUsers[Math.floor(Math.random() * mockUsers.length)];
             const rand = Math.random();
             let pageName = 'game_center_page';
-            if (rand < 0.20) pageName = 'game_center_page';
-            else if (rand < 0.38) pageName = 'fruit_store_page';
-            else if (rand < 0.58) pageName = 'fruit_cutting_page';
-            else if (rand < 0.75) pageName = 'card_album_page';
-            else if (rand < 0.90) pageName = 'gacha_page';
+            if (rand < 0.14) pageName = 'game_center_page';
+            else if (rand < 0.25) pageName = 'fruit_store_page';
+            else if (rand < 0.36) pageName = 'fruit_cutting_page';
+            else if (rand < 0.46) pageName = 'snowman_store_page';
+            else if (rand < 0.56) pageName = 'snowman_game_page';
+            else if (rand < 0.66) pageName = 'word_match_store_page';
+            else if (rand < 0.76) pageName = 'word_match_game_page';
+            else if (rand < 0.85) pageName = 'card_album_page';
+            else if (rand < 0.93) pageName = 'gacha_page';
             else pageName = 'e_bao_page';
 
             const hour = Math.floor(Math.random() * 14) + 8; // 08:00 - 22:00

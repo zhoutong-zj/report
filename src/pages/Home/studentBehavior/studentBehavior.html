@@ -10,7 +10,7 @@
     <link rel="icon" type="image/png" sizes="16x16" href="../../../src/assets/favicon-16x16.png?v=4">
     <link rel="shortcut icon" href="../favicon.ico?v=4">
     <link rel="stylesheet" href="../theme.css?v=1722249000012">
-    <link rel="stylesheet" href="studentBehavior.css?v=1729068000001">
+    <link rel="stylesheet" href="studentBehavior.css?v=1729068000003">
     <link rel="stylesheet" href="../mapModal.css">
     <script src="../theme.js"></script>
 </head>
@@ -24,7 +24,7 @@
                     <span class="header-badge">游戏行为监控</span>
                     <h1>学生行为与游戏数据分析</h1>
                 </div>
-                <p class="subtitle">全景监控学生玩游戏情况，涵盖水果商店（切水果）、卡册（抽卡）、E宝游戏各模块行为与频次统计</p>
+                <p class="subtitle">全景监控学生玩游戏情况，涵盖水果商店（切水果）、雪人兄弟、单词消消乐、卡册（抽卡）、E宝游戏各模块行为与频次统计</p>
             </div>
             <div class="header-controls">
                 <div class="date-picker-wrap">
@@ -127,7 +127,49 @@
                 </div>
             </div>
 
-            <!-- Card 5: 卡册系统 -->
+            <!-- Card 5: 雪人兄弟 -->
+            <div class="stat-card snowman-card">
+                <div class="stat-card-top">
+                    <div>
+                        <span class="stat-label">⛄ 雪人兄弟</span>
+                        <span class="system-tag">含局内</span>
+                    </div>
+                    <div class="stat-icon snowman-icon">
+                        <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor">
+                            <path
+                                d="M12 2a3.5 3.5 0 0 0-2.1 6.3A5 5 0 0 0 7 13c0 1.48.64 2.8 1.66 3.72A5.5 5.5 0 0 0 6.5 21h11a5.5 5.5 0 0 0-2.16-4.28A4.98 4.98 0 0 0 17 13a5 5 0 0 0-2.9-4.7A3.5 3.5 0 0 0 12 2zm-1 3.5a.75.75 0 1 1 0 1.5.75.75 0 0 1 0-1.5zm2 0a.75.75 0 1 1 0 1.5.75.75 0 0 1 0-1.5z" />
+                        </svg>
+                    </div>
+                </div>
+                <div class="stat-value" id="snowmanCount">-</div>
+                <div class="stat-breakdown">
+                    <span class="badge snowman-main">雪人商店: <strong id="snowmanStoreCount">-</strong></span>
+                    <span class="badge snowman-sub">❄️ 雪人游戏: <strong id="snowmanGameCount">-</strong></span>
+                </div>
+            </div>
+
+            <!-- Card 6: 单词消消乐 -->
+            <div class="stat-card word-match-card">
+                <div class="stat-card-top">
+                    <div>
+                        <span class="stat-label">🧩 单词消消乐</span>
+                        <span class="system-tag">含局内</span>
+                    </div>
+                    <div class="stat-icon word-match-icon">
+                        <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor">
+                            <path
+                                d="M20.5 11H19V7c0-1.1-.9-2-2-2h-4V3.5a2.5 2.5 0 0 0-5 0V5H4c-1.1 0-1.99.9-1.99 2v3.8H3.5c1.49 0 2.7 1.21 2.7 2.7s-1.21 2.7-2.7 2.7H2V20c0 1.1.9 2 2 2h3.8v-1.5c0-1.49 1.21-2.7 2.7-2.7 1.49 0 2.7 1.21 2.7 2.7V22H17c1.1 0 2-.9 2-2v-4h1.5a2.5 2.5 0 0 0 0-5z" />
+                        </svg>
+                    </div>
+                </div>
+                <div class="stat-value" id="wordMatchCount">-</div>
+                <div class="stat-breakdown">
+                    <span class="badge word-match-main">消消乐商店: <strong id="wordMatchStoreCount">-</strong></span>
+                    <span class="badge word-match-sub">🧩 消消乐游戏: <strong id="wordMatchGameCount">-</strong></span>
+                </div>
+            </div>
+
+            <!-- Card 7: 卡册系统 -->
             <div class="stat-card card-system-card">
                 <div class="stat-card-top">
                     <div>
@@ -143,7 +185,7 @@
                 </div>
                 <div class="stat-value" id="cardSystemCount">-</div>
                 <div class="stat-breakdown">
-                    <span class="badge card-main">卡册中心: <strong id="cardAlbumCount">-</strong></span>
+                    <span class="badge card-main">卡册小屋: <strong id="cardAlbumCount">-</strong></span>
                     <span class="badge card-sub">🎴 抽卡页面: <strong id="cardGachaCount">-</strong></span>
                 </div>
             </div>
@@ -298,11 +340,21 @@
                         <optgroup label="🍎 水果商店系统">
                             <option value="group_fruit">全部水果商店系统</option>
                             <option value="fruit_store_page">&nbsp;&nbsp;├ 🏪 水果商店主页</option>
-                            <option value="fruit_cutting_page">&nbsp;&nbsp;└ 🍉 切水果 (核心玩法)</option>
+                            <option value="fruit_cutting_page">&nbsp;&nbsp;└ 🍉 切水果游戏 (核心玩法)</option>
+                        </optgroup>
+                        <optgroup label="⛄ 雪人兄弟">
+                            <option value="group_snowman">全部雪人兄弟</option>
+                            <option value="snowman_store_page">&nbsp;&nbsp;├ 🏪 雪人商店</option>
+                            <option value="snowman_game_page">&nbsp;&nbsp;└ ❄️ 雪人兄弟游戏 (核心玩法)</option>
+                        </optgroup>
+                        <optgroup label="🧩 单词消消乐">
+                            <option value="group_word_match">全部单词消消乐</option>
+                            <option value="word_match_store_page">&nbsp;&nbsp;├ 🏪 单词消消乐商店</option>
+                            <option value="word_match_game_page">&nbsp;&nbsp;└ 🧩 单词消消乐游戏 (核心玩法)</option>
                         </optgroup>
                         <optgroup label="🎴 卡册系统">
                             <option value="group_card">全部卡册系统</option>
-                            <option value="card_album_page">&nbsp;&nbsp;├ 📖 卡册中心主页</option>
+                            <option value="card_album_page">&nbsp;&nbsp;├ 📖 卡册小屋</option>
                             <option value="gacha_page">&nbsp;&nbsp;└ 🎴 抽卡页面 (抽卡玩法)</option>
                         </optgroup>
                         <optgroup label="🤖 其他游戏">
@@ -485,8 +537,17 @@
                 </svg>
                 <span>返回学生列表</span>
             </button>
-            <div class="detail-date-badge">
-                <span id="detailCurrentDate">-</span>
+            <div class="detail-nav-right">
+                <div class="detail-date-badge">
+                    <span id="detailCurrentDate">-</span>
+                </div>
+                <button id="detailRefreshBtn" class="refresh-btn detail-refresh-btn" title="刷新该学生当日行为数据">
+                    <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor">
+                        <path
+                            d="M17.65 6.35C16.2 4.9 14.21 4 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08c-.82 2.33-3.04 4-5.65 4-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z" />
+                    </svg>
+                    <span>刷新数据</span>
+                </button>
             </div>
         </div>
 
@@ -529,6 +590,14 @@
                     <span class="num" id="detailFruitCount">0</span>
                     <span class="label">水果商店/切水果</span>
                 </div>
+                <div class="profile-stat-box snowman">
+                    <span class="num" id="detailSnowmanCount">0</span>
+                    <span class="label">雪人兄弟</span>
+                </div>
+                <div class="profile-stat-box word-match">
+                    <span class="num" id="detailWordMatchCount">0</span>
+                    <span class="label">单词消消乐</span>
+                </div>
                 <div class="profile-stat-box card">
                     <span class="num" id="detailCardCount">0</span>
                     <span class="label">卡册中心/抽卡</span>
@@ -558,6 +627,8 @@
                 <div class="flowchart-legend">
                     <span class="legend-item game-center"><span class="dot"></span>游戏中心入口</span>
                     <span class="legend-item fruit"><span class="dot"></span>水果商店系统(主页/切水果)</span>
+                    <span class="legend-item snowman"><span class="dot"></span>雪人兄弟(商店/局内)</span>
+                    <span class="legend-item word-match"><span class="dot"></span>单词消消乐(商店/局内)</span>
                     <span class="legend-item card"><span class="dot"></span>卡册系统(卡册中心/抽卡)</span>
                     <span class="legend-item ebao"><span class="dot"></span>E宝/其他游戏</span>
                 </div>
@@ -633,7 +704,7 @@
     <script src="https://gosspublic.alicdn.com/aliyun-oss-sdk-6.18.0.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
     <script src="../mapHelper.js"></script>
-    <script src="studentBehavior.js?v=1729068000001"></script>
+    <script src="studentBehavior.js?v=1729068000006"></script>
 </body>
 
 </html>

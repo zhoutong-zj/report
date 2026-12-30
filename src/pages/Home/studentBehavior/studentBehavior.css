@@ -170,26 +170,39 @@ body {
 /* Stats Cards */
 .stats-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-    gap: 16px;
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    gap: 10px;
+}
+
+@media (max-width: 1200px) {
+    .stats-grid {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 640px) {
+    .stats-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
 }
 
 .stat-card {
     background: #fff;
     border-radius: 10px;
-    padding: 18px 20px;
+    padding: 12px 13px;
     box-shadow: 0 2px 10px rgba(0, 0, 0, 0.04);
     display: flex;
     flex-direction: column;
     justify-content: space-between;
     transition: transform 0.25s ease, box-shadow 0.25s ease;
-    border-top: 4px solid transparent;
+    border-top: 3px solid transparent;
     position: relative;
     overflow: hidden;
+    min-width: 0;
 }
 
 .stat-card:hover {
-    transform: translateY(-3px);
+    transform: translateY(-2px);
     box-shadow: 0 8px 20px rgba(0, 0, 0, 0.08);
 }
 
@@ -197,6 +210,8 @@ body {
 .stat-card.event-card { border-top-color: #3b82f6; }
 .stat-card.game-center-card { border-top-color: #0284c7; }
 .stat-card.fruit-card { border-top-color: #f97316; }
+.stat-card.snowman-card { border-top-color: #3b82f6; }
+.stat-card.word-match-card { border-top-color: #10b981; }
 .stat-card.card-system-card { border-top-color: #8b5cf6; }
 .stat-card.ebao-card { border-top-color: #06b6d4; }
 
@@ -204,73 +219,100 @@ body {
     display: flex;
     justify-content: space-between;
     align-items: flex-start;
-    margin-bottom: 12px;
+    gap: 6px;
+    margin-bottom: 8px;
+}
+
+.stat-card-top > div:first-child {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
 }
 
 .stat-label {
-    font-size: 13px;
+    font-size: 12px;
     font-weight: 600;
     color: #4b5563;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .system-tag {
-    font-size: 11px;
+    font-size: 10px;
     background: #f3f4f6;
     color: #6b7280;
-    padding: 2px 6px;
+    padding: 1px 5px;
     border-radius: 4px;
-    margin-left: 4px;
+    width: fit-content;
+    line-height: 1.4;
 }
 
 .stat-icon {
-    width: 40px;
-    height: 40px;
-    border-radius: 8px;
+    width: 30px;
+    height: 30px;
+    border-radius: 7px;
     display: flex;
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
 }
 
+.stat-icon svg {
+    width: 17px;
+    height: 17px;
+}
+
 .player-icon { background: #ecfdf5; color: #10b981; }
 .event-icon { background: #eff6ff; color: #3b82f6; }
 .game-center-icon { background: #e0f2fe; color: #0284c7; }
 .fruit-icon { background: #fff7ed; color: #f97316; }
+.snowman-icon { background: #eff6ff; color: #3b82f6; }
+.word-match-icon { background: #ecfdf5; color: #10b981; }
 .card-system-icon { background: #f5f3ff; color: #8b5cf6; }
 .ebao-icon { background: #ecfeff; color: #06b6d4; }
 
 .stat-value {
-    font-size: 28px;
+    font-size: 22px;
     font-weight: 700;
     color: #111827;
-    line-height: 1.1;
-    margin-bottom: 8px;
+    line-height: 1.15;
+    margin-bottom: 6px;
     font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 }
 
 .stat-sub {
-    font-size: 12px;
+    font-size: 11px;
     color: #9ca3af;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .stat-breakdown {
     display: flex;
     flex-direction: column;
-    gap: 4px;
-    font-size: 12px;
-    margin-top: 4px;
+    gap: 3px;
+    font-size: 11px;
+    margin-top: 2px;
 }
 
 .stat-breakdown .badge {
-    padding: 3px 8px;
+    padding: 2px 6px;
     border-radius: 4px;
-    font-size: 11px;
+    font-size: 10.5px;
     display: flex;
     justify-content: space-between;
+    white-space: nowrap;
 }
 
 .badge.fruit-main { background: #fff7ed; color: #c2410c; }
 .badge.fruit-sub { background: #ffedd5; color: #9a3412; font-weight: 500; }
+.badge.snowman-main { background: #eff6ff; color: #1d4ed8; }
+.badge.snowman-sub { background: #dbeafe; color: #1e40af; font-weight: 500; }
+.badge.word-match-main { background: #ecfdf5; color: #047857; }
+.badge.word-match-sub { background: #d1fae5; color: #065f46; font-weight: 500; }
 .badge.card-main { background: #f5f3ff; color: #6d28d9; }
 .badge.card-sub { background: #ede9fe; color: #5b21b6; font-weight: 500; }
 
@@ -557,6 +599,30 @@ body {
     border: 1px solid #ffedd5;
 }
 
+.game-tag.snowman-store {
+    background-color: #eff6ff;
+    color: #2563eb;
+    border: 1px solid #bfdbfe;
+}
+
+.game-tag.snowman-game {
+    background-color: #dbeafe;
+    color: #1d4ed8;
+    border: 1px solid #93c5fd;
+}
+
+.game-tag.word-match-store {
+    background-color: #ecfdf5;
+    color: #059669;
+    border: 1px solid #a7f3d0;
+}
+
+.game-tag.word-match-game {
+    background-color: #d1fae5;
+    color: #047857;
+    border: 1px solid #6ee7b7;
+}
+
 .game-tag.card-gacha,
 .game-tag.gacha-page {
     background-color: #fce7f3;
@@ -678,6 +744,8 @@ body {
 .pill.card-main { background: #f5f3ff; color: #6d28d9; }
 .pill.gacha { background: #fce7f3; color: #be185d; }
 .pill.fruit { background: #fff7ed; color: #c2410c; }
+.pill.snowman { background: #eff6ff; color: #2563eb; }
+.pill.word-match { background: #ecfdf5; color: #059669; }
 .pill.card { background: #f5f3ff; color: #6d28d9; }
 .pill.ebao { background: #ecfeff; color: #0891b2; }
 
@@ -939,6 +1007,31 @@ body {
     transform: translateX(-2px);
 }
 
+.detail-nav-right {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.detail-refresh-btn {
+    padding: 6px 12px;
+    font-size: 13px;
+}
+
+.detail-refresh-btn.loading {
+    opacity: 0.75;
+    pointer-events: none;
+}
+
+.detail-refresh-btn.loading svg {
+    animation: detailRefreshSpin 0.8s linear infinite;
+}
+
+@keyframes detailRefreshSpin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+}
+
 .detail-date-badge {
     background: #ecfdf5;
     color: #059669;
@@ -1055,6 +1148,10 @@ body {
 .profile-stat-box.game-center .num { color: #0284c7; }
 .profile-stat-box.fruit { background: #fff7ed; border-color: #ffedd5; }
 .profile-stat-box.fruit .num { color: #ea580c; }
+.profile-stat-box.snowman { background: #eff6ff; border-color: #dbeafe; }
+.profile-stat-box.snowman .num { color: #2563eb; }
+.profile-stat-box.word-match { background: #ecfdf5; border-color: #d1fae5; }
+.profile-stat-box.word-match .num { color: #059669; }
 .profile-stat-box.card { background: #f5f3ff; border-color: #ede9fe; }
 .profile-stat-box.card .num { color: #7c3aed; }
 .profile-stat-box.ebao { background: #ecfeff; border-color: #cffafe; }
@@ -1127,6 +1224,8 @@ body {
 
 .legend-item.game-center .dot { background: #0284c7; }
 .legend-item.fruit .dot { background: #f97316; }
+.legend-item.snowman .dot { background: #3b82f6; }
+.legend-item.word-match .dot { background: #10b981; }
 .legend-item.card .dot { background: #8b5cf6; }
 .legend-item.ebao .dot { background: #06b6d4; }
 
@@ -1159,6 +1258,18 @@ body {
     border-left-color: #f97316;
     background: linear-gradient(to right, #fffaf5 0%, #fafafa 100%);
     border-color: #ffedd5;
+}
+
+.game-track.snowman-track {
+    border-left-color: #3b82f6;
+    background: linear-gradient(to right, #eff6ff 0%, #fafafa 100%);
+    border-color: #bfdbfe;
+}
+
+.game-track.word-match-track {
+    border-left-color: #10b981;
+    background: linear-gradient(to right, #ecfdf5 0%, #fafafa 100%);
+    border-color: #a7f3d0;
 }
 
 .game-track.card-track {
@@ -1246,6 +1357,8 @@ body {
 
 .game-center-track .track-subtag { background: #e0f2fe; color: #0284c7; }
 .fruit-track .track-subtag { background: #ffedd5; color: #c2410c; }
+.snowman-track .track-subtag { background: #dbeafe; color: #1d4ed8; }
+.word-match-track .track-subtag { background: #d1fae5; color: #047857; }
 .card-track .track-subtag { background: #ede9fe; color: #6d28d9; }
 .ebao-track .track-subtag { background: #cffafe; color: #0e7490; }
 .other-track .track-subtag { background: #e0e7ff; color: #4338ca; }
@@ -1292,6 +1405,10 @@ body {
 .flow-step-card.game-center { border-top-color: #0284c7; border-color: #bae6fd; background: #f0f9ff; }
 .flow-step-card.fruit-store { border-top-color: #ea580c; border-color: #fed7aa; background: #fffdfa; }
 .flow-step-card.fruit-cutting { border-top-color: #f97316; border-color: #fdba74; background: #fffaf5; }
+.flow-step-card.snowman-store { border-top-color: #3b82f6; border-color: #93c5fd; background: #eff6ff; }
+.flow-step-card.snowman-game { border-top-color: #2563eb; border-color: #60a5fa; background: #dbeafe; }
+.flow-step-card.word-match-store { border-top-color: #10b981; border-color: #6ee7b7; background: #ecfdf5; }
+.flow-step-card.word-match-game { border-top-color: #059669; border-color: #34d399; background: #d1fae5; }
 .flow-step-card.card-album { border-top-color: #8b5cf6; border-color: #ddd6fe; background: #faf8ff; }
 .flow-step-card.card-gacha,
 .flow-step-card.gacha-page { border-top-color: #ec4899; border-color: #fbcfe8; background: #fff8fc; }
@@ -1916,7 +2033,10 @@ body {
 
 [data-theme="dark"] .stat-card.player-card { border-top-color: #10b981 !important; }
 [data-theme="dark"] .stat-card.event-card { border-top-color: #3b82f6 !important; }
+[data-theme="dark"] .stat-card.game-center-card { border-top-color: #0284c7 !important; }
 [data-theme="dark"] .stat-card.fruit-card { border-top-color: #f97316 !important; }
+[data-theme="dark"] .stat-card.snowman-card { border-top-color: #3b82f6 !important; }
+[data-theme="dark"] .stat-card.word-match-card { border-top-color: #10b981 !important; }
 [data-theme="dark"] .stat-card.card-system-card { border-top-color: #8b5cf6 !important; }
 [data-theme="dark"] .stat-card.ebao-card { border-top-color: #06b6d4 !important; }
 
@@ -1953,9 +2073,24 @@ body {
     color: #60a5fa !important;
 }
 
+[data-theme="dark"] .game-center-icon {
+    background-color: rgba(2, 132, 199, 0.18) !important;
+    color: #38bdf8 !important;
+}
+
 [data-theme="dark"] .fruit-icon {
     background-color: rgba(249, 115, 22, 0.15) !important;
     color: #fb923c !important;
+}
+
+[data-theme="dark"] .snowman-icon {
+    background-color: rgba(59, 130, 246, 0.15) !important;
+    color: #60a5fa !important;
+}
+
+[data-theme="dark"] .word-match-icon {
+    background-color: rgba(16, 185, 129, 0.15) !important;
+    color: #34d399 !important;
 }
 
 [data-theme="dark"] .card-system-icon {
@@ -1977,6 +2112,26 @@ body {
 [data-theme="dark"] .badge.fruit-sub {
     background-color: rgba(249, 115, 22, 0.22) !important;
     color: #fdba74 !important;
+}
+
+[data-theme="dark"] .badge.snowman-main {
+    background-color: rgba(59, 130, 246, 0.15) !important;
+    color: #60a5fa !important;
+}
+
+[data-theme="dark"] .badge.snowman-sub {
+    background-color: rgba(59, 130, 246, 0.24) !important;
+    color: #93c5fd !important;
+}
+
+[data-theme="dark"] .badge.word-match-main {
+    background-color: rgba(16, 185, 129, 0.15) !important;
+    color: #34d399 !important;
+}
+
+[data-theme="dark"] .badge.word-match-sub {
+    background-color: rgba(16, 185, 129, 0.24) !important;
+    color: #6ee7b7 !important;
 }
 
 [data-theme="dark"] .badge.card-main {
@@ -2276,6 +2431,30 @@ body {
     border-color: rgba(234, 88, 12, 0.3) !important;
 }
 
+[data-theme="dark"] .game-tag.snowman-store {
+    background-color: rgba(59, 130, 246, 0.18) !important;
+    color: #60a5fa !important;
+    border-color: rgba(59, 130, 246, 0.35) !important;
+}
+
+[data-theme="dark"] .game-tag.snowman-game {
+    background-color: rgba(37, 99, 235, 0.22) !important;
+    color: #93c5fd !important;
+    border-color: rgba(59, 130, 246, 0.45) !important;
+}
+
+[data-theme="dark"] .game-tag.word-match-store {
+    background-color: rgba(16, 185, 129, 0.18) !important;
+    color: #34d399 !important;
+    border-color: rgba(16, 185, 129, 0.35) !important;
+}
+
+[data-theme="dark"] .game-tag.word-match-game {
+    background-color: rgba(5, 150, 105, 0.22) !important;
+    color: #6ee7b7 !important;
+    border-color: rgba(16, 185, 129, 0.45) !important;
+}
+
 [data-theme="dark"] .game-tag.game-center {
     background-color: rgba(2, 132, 199, 0.18) !important;
     color: #38bdf8 !important;
@@ -2371,6 +2550,20 @@ body {
     border-top-color: #0284c7 !important;
 }
 
+[data-theme="dark"] .flow-step-card.snowman-store,
+[data-theme="dark"] .flow-step-card.snowman-game {
+    background: #111d2e !important;
+    border-color: rgba(59, 130, 246, 0.4) !important;
+    border-top-color: #3b82f6 !important;
+}
+
+[data-theme="dark"] .flow-step-card.word-match-store,
+[data-theme="dark"] .flow-step-card.word-match-game {
+    background: #102421 !important;
+    border-color: rgba(16, 185, 129, 0.4) !important;
+    border-top-color: #10b981 !important;
+}
+
 [data-theme="dark"] .flow-step-card.card-gacha,
 [data-theme="dark"] .flow-step-card.gacha-page {
     background: #1e1320 !important;
@@ -2413,6 +2606,16 @@ body {
 [data-theme="dark"] .pill.fruit-sub {
     background-color: rgba(249, 115, 22, 0.15) !important;
     color: #fb923c !important;
+}
+
+[data-theme="dark"] .pill.snowman {
+    background-color: rgba(59, 130, 246, 0.18) !important;
+    color: #60a5fa !important;
+}
+
+[data-theme="dark"] .pill.word-match {
+    background-color: rgba(16, 185, 129, 0.18) !important;
+    color: #34d399 !important;
 }
 
 [data-theme="dark"] .pill.card,
@@ -2594,6 +2797,24 @@ body {
     color: #fb923c !important;
 }
 
+[data-theme="dark"] .profile-stat-box.snowman {
+    background-color: rgba(59, 130, 246, 0.12) !important;
+    border-color: rgba(59, 130, 246, 0.25) !important;
+}
+
+[data-theme="dark"] .profile-stat-box.snowman .num {
+    color: #60a5fa !important;
+}
+
+[data-theme="dark"] .profile-stat-box.word-match {
+    background-color: rgba(16, 185, 129, 0.12) !important;
+    border-color: rgba(16, 185, 129, 0.25) !important;
+}
+
+[data-theme="dark"] .profile-stat-box.word-match .num {
+    color: #34d399 !important;
+}
+
 [data-theme="dark"] .profile-stat-box.card {
     background-color: rgba(139, 92, 246, 0.12) !important;
     border-color: rgba(139, 92, 246, 0.25) !important;
@@ -2648,6 +2869,18 @@ body {
     border-color: rgba(249, 115, 22, 0.3) !important;
 }
 
+[data-theme="dark"] .game-track.snowman-track {
+    background: linear-gradient(to right, #111d2e 0%, #15222c 100%) !important;
+    border-color: rgba(59, 130, 246, 0.3) !important;
+    border-left-color: #3b82f6 !important;
+}
+
+[data-theme="dark"] .game-track.word-match-track {
+    background: linear-gradient(to right, #102421 0%, #15222c 100%) !important;
+    border-color: rgba(16, 185, 129, 0.3) !important;
+    border-left-color: #10b981 !important;
+}
+
 [data-theme="dark"] .game-track.card-track {
     background: linear-gradient(to right, #1b1929 0%, #15222c 100%) !important;
     border-color: rgba(139, 92, 246, 0.3) !important;
@@ -2673,6 +2906,16 @@ body {
 [data-theme="dark"] .fruit-track .track-subtag {
     background-color: rgba(249, 115, 22, 0.15) !important;
     color: #fb923c !important;
+}
+
+[data-theme="dark"] .snowman-track .track-subtag {
+    background-color: rgba(59, 130, 246, 0.18) !important;
+    color: #60a5fa !important;
+}
+
+[data-theme="dark"] .word-match-track .track-subtag {
+    background-color: rgba(16, 185, 129, 0.18) !important;
+    color: #34d399 !important;
 }
 
 [data-theme="dark"] .card-track .track-subtag {
