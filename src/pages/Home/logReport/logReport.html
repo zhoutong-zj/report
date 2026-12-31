@@ -10,7 +10,7 @@
     <link rel="icon" type="image/png" sizes="16x16" href="../../../src/assets/favicon-16x16.png?v=4">
     <link rel="shortcut icon" href="../favicon.ico?v=4">
     <link rel="stylesheet" href="../theme.css?v=1722249000014">
-    <link rel="stylesheet" href="logReport.css?v=1722249000006">
+    <link rel="stylesheet" href="logReport.css?v=1722249000008">
     <script src="../theme.js"></script>
 </head>
 
@@ -140,13 +140,25 @@
 
                 <!-- Chart 2: Exception Type & Severity -->
                 <div class="card" style="flex: 1; min-width: 0; display: flex; flex-direction: column;">
-                    <div class="panel-header"
-                        style="display: flex; justify-content: space-between; align-items: center;">
+                    <div class="panel-header exception-chart-header">
                         <h2>异常类型占比与严重程度分析</h2>
                         <button id="viewExceptionDetailBtn" class="view-dau-btn" title="点击查看异常分类详细数据">查看详细数据 →</button>
                     </div>
+                    <div class="exception-chart-toolbar">
+                        <span id="logReportEvalZeroPill" class="eval-zero-stat-pill" title="当日评测0分上报次数">
+                            <span class="eval-zero-dot"></span>
+                            <span>评测0分：</span>
+                            <strong id="logReportEvalZeroCount">0</strong>
+                            <span>次</span>
+                        </span>
+                        <label class="chart-toggle-label" title="开启时在柱状图中显示「评测0分」，关闭可隐藏以便清晰查看其余异常比例">
+                            <input type="checkbox" id="logReportShowEvalZeroToggle" checked>
+                            <span class="toggle-slider"></span>
+                            <span class="toggle-text">显示评测0分</span>
+                        </label>
+                    </div>
                     <div class="chart-container"
-                        style="position: relative; height: 280px; width: 100%; display: flex; justify-content: center; align-items: center; padding: 10px 0;">
+                        style="position: relative; flex: 1; min-height: 320px; width: 100%; display: flex; justify-content: center; align-items: center; padding: 10px 0;">
                         <div id="errorTypePieChart" style="width: 100%; height: 100%;"></div>
                     </div>
                 </div>
@@ -283,7 +295,7 @@
     <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
     <!-- Aliyun OSS JS SDK for loading dynamic report data -->
     <script src="https://gosspublic.alicdn.com/aliyun-oss-sdk-6.18.0.min.js"></script>
-    <script src="logReport.js?v=1722249000022"></script>
+    <script src="logReport.js?v=1722249000023"></script>
 </body>
 
 </html>

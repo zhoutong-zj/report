@@ -38,6 +38,22 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Analysis list
     const suggestionList = document.getElementById('suggestionList');
+    const logReportShowEvalZeroToggle = document.getElementById('logReportShowEvalZeroToggle');
+    const logReportEvalZeroCount = document.getElementById('logReportEvalZeroCount');
+    const LOG_REPORT_SHOW_EVAL_ZERO_KEY = 'logReport_showEvalZero';
+    let showEvalZeroInChart = localStorage.getItem(LOG_REPORT_SHOW_EVAL_ZERO_KEY) !== 'false'; // 默认显示评测0分，点击关闭
+
+    if (logReportShowEvalZeroToggle) {
+        logReportShowEvalZeroToggle.checked = showEvalZeroInChart;
+        logReportShowEvalZeroToggle.addEventListener('change', () => {
+            showEvalZeroInChart = logReportShowEvalZeroToggle.checked;
+            localStorage.setItem(LOG_REPORT_SHOW_EVAL_ZERO_KEY, String(showEvalZeroInChart));
+            if (lastPieChartParams) {
+                const p = lastPieChartParams;
+                renderPieChart(p.evalCount, p.dataCount, p.platformCount, p.otherCount, p.audioVideoCount, p.audioVideoTestCount, p.networkCount, p.evalZeroCount);
+            }
+        });
+    }
 
     function formatDate(d) {
         const yyyy = d.getFullYear();
@@ -262,6 +278,9 @@ document.addEventListener('DOMContentLoaded', () => {
     let errorBarChart = null;
     function renderPieChart(evalCount, dataCount, platformCount, otherCount, audioVideoCount = 0, audioVideoTestCount = 0, networkCount = 0, evalZeroCount = 0) {
         lastPieChartParams = { evalCount, dataCount, platformCount, otherCount, audioVideoCount, audioVideoTestCount, networkCount, evalZeroCount };
+        if (logReportEvalZeroCount) {
+            logReportEvalZeroCount.textContent = evalZeroCount;
+        }
         const dom = document.getElementById('errorTypePieChart');
         if (!dom || typeof echarts === 'undefined') return;
 
@@ -273,20 +292,25 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         errorBarChart = echarts.init(dom, theme === 'dark' ? 'dark' : null);
 
-        const total = evalCount + evalZeroCount + dataCount + platformCount + otherCount + audioVideoCount + audioVideoTestCount + networkCount;
-        const categories = ['其他异常', '网络异常', '音视频测试', '音视频异常', '平台异常', '数据异常', '评测0分', '评测异常'];
-        const values = [otherCount, networkCount, audioVideoTestCount, audioVideoCount, platformCount, dataCount, evalZeroCount, evalCount];
-
-        const colorGradients = [
-            new echarts.graphic.LinearGradient(0, 0, 1, 0, [{ offset: 0, color: '#6a85b6' }, { offset: 1, color: '#bac8e0' }]),
-            new echarts.graphic.LinearGradient(0, 0, 1, 0, [{ offset: 0, color: '#00b4db' }, { offset: 1, color: '#0083b0' }]),
-            new echarts.graphic.LinearGradient(0, 0, 1, 0, [{ offset: 0, color: '#1976d2' }, { offset: 1, color: '#42a5f5' }]),
-            new echarts.graphic.LinearGradient(0, 0, 1, 0, [{ offset: 0, color: '#8e44ad' }, { offset: 1, color: '#bb86fc' }]),
-            new echarts.graphic.LinearGradient(0, 0, 1, 0, [{ offset: 0, color: '#f7971e' }, { offset: 1, color: '#ffd200' }]),
-            new echarts.graphic.LinearGradient(0, 0, 1, 0, [{ offset: 0, color: '#ff6b6b' }, { offset: 1, color: '#ff8e53' }]),
-            new echarts.graphic.LinearGradient(0, 0, 1, 0, [{ offset: 0, color: '#ec4899' }, { offset: 1, color: '#f472b6' }]),
-            new echarts.graphic.LinearGradient(0, 0, 1, 0, [{ offset: 0, color: '#11998e' }, { offset: 1, color: '#38ef7d' }])
+        const allItems = [
+            { name: '其他异常', value: otherCount, gradient: new echarts.graphic.LinearGradient(0, 0, 1, 0, [{ offset: 0, color: '#6a85b6' }, { offset: 1, color: '#bac8e0' }]) },
+            { name: '网络异常', value: networkCount, gradient: new echarts.graphic.LinearGradient(0, 0, 1, 0, [{ offset: 0, color: '#00b4db' }, { offset: 1, color: '#0083b0' }]) },
+            { name: '音视频测试', value: audioVideoTestCount, gradient: new echarts.graphic.LinearGradient(0, 0, 1, 0, [{ offset: 0, color: '#1976d2' }, { offset: 1, color: '#42a5f5' }]) },
+            { name: '音视频异常', value: audioVideoCount, gradient: new echarts.graphic.LinearGradient(0, 0, 1, 0, [{ offset: 0, color: '#8e44ad' }, { offset: 1, color: '#bb86fc' }]) },
+            { name: '平台异常', value: platformCount, gradient: new echarts.graphic.LinearGradient(0, 0, 1, 0, [{ offset: 0, color: '#f7971e' }, { offset: 1, color: '#ffd200' }]) },
+            { name: '数据异常', value: dataCount, gradient: new echarts.graphic.LinearGradient(0, 0, 1, 0, [{ offset: 0, color: '#ff6b6b' }, { offset: 1, color: '#ff8e53' }]) },
+            { key: 'evaluation_zero_score', name: '评测0分', value: evalZeroCount, gradient: new echarts.graphic.LinearGradient(0, 0, 1, 0, [{ offset: 0, color: '#ec4899' }, { offset: 1, color: '#f472b6' }]) },
+            { name: '评测异常', value: evalCount, gradient: new echarts.graphic.LinearGradient(0, 0, 1, 0, [{ offset: 0, color: '#11998e' }, { offset: 1, color: '#38ef7d' }]) }
         ];
+
+        const items = showEvalZeroInChart
+            ? allItems
+            : allItems.filter(item => item.key !== 'evaluation_zero_score');
+
+        const total = items.reduce((sum, item) => sum + item.value, 0);
+        const categories = items.map(item => item.name);
+        const values = items.map(item => item.value);
+        const colorGradients = items.map(item => item.gradient);
 
         const option = {
             backgroundColor: 'transparent',
@@ -297,8 +321,9 @@ document.addEventListener('DOMContentLoaded', () => {
                     const p = params[0];
                     const val = p.value;
                     const pct = total === 0 ? '0.0' : ((val / total) * 100).toFixed(1);
+                    const pctHint = showEvalZeroInChart ? '' : '，不含评测0分';
                     return `<div style="font-weight: 600; margin-bottom: 4px;">${p.name}</div>
-                            <div>异常频次: <span style="font-weight: bold;">${val}</span> 次 (${pct}%)</div>`;
+                            <div>异常频次: <span style="font-weight: bold;">${val}</span> 次 (${pct}%${pctHint})</div>`;
                 }
             },
             grid: {

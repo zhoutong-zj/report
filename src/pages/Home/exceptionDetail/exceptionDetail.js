@@ -8,6 +8,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const exceptionTableBody = document.getElementById('exceptionTableBody');
     const pageSubtitle = document.getElementById('pageSubtitle');
     const noConfigAlert = document.getElementById('noConfigAlert');
+    const showEvalZeroToggle = document.getElementById('showEvalZeroToggle');
+    const evalZeroChartPill = document.getElementById('evalZeroChartPill');
+    const evalZeroChartCount = document.getElementById('evalZeroChartCount');
 
     // Tab badges
     const badgeAll = document.getElementById('badge-all');
@@ -35,6 +38,28 @@ document.addEventListener('DOMContentLoaded', () => {
     let selectedCategory = 'evaluation_error'; // Current active tab
     let errorBarChart = null; // Chart.js instance
     let activeSelectedAccount = ''; // 当前选中的排查用户账号
+    const SHOW_EVAL_ZERO_STORAGE_KEY = 'exceptionDetail_showEvalZero';
+    let showEvalZeroInChart = localStorage.getItem(SHOW_EVAL_ZERO_STORAGE_KEY) !== 'false'; // 默认显示评测0分，点击关闭
+    let userToInfoCache = {}; // 按天复用的账号基础信息缓存，支持按需懒加载评测0分详情
+    let userInFlightPromises = {}; // 正在请求中的账号 Promise 映射，避免并发重复下载同一账号
+
+    if (showEvalZeroToggle) {
+        showEvalZeroToggle.checked = showEvalZeroInChart;
+        showEvalZeroToggle.addEventListener('change', () => {
+            showEvalZeroInChart = showEvalZeroToggle.checked;
+            localStorage.setItem(SHOW_EVAL_ZERO_STORAGE_KEY, String(showEvalZeroInChart));
+            if (lastExceptionChartParams) {
+                const p = lastExceptionChartParams;
+                renderExceptionChart(p.evalCount, p.dataCount, p.platformCount, p.avCount, p.avTestCount, p.otherCount, p.networkCount, p.evalZeroCount);
+            }
+        });
+    }
+
+    if (evalZeroChartPill) {
+        evalZeroChartPill.addEventListener('click', () => {
+            switchTab('evaluation_zero_score');
+        });
+    }
 
     // Popover State Variables
     let hoverTimer = null;          // 鼠标悬停停顿计时器
@@ -367,8 +392,12 @@ document.addEventListener('DOMContentLoaded', () => {
             // 按日志时间倒序排列（最新优先）
             parsedLogs.sort((a, b) => b.lastModified.localeCompare(a.lastModified));
 
-            // 2. 异步后台安全并发解析学生姓名、学校、老师、版本、手机型号（同账号缓存+限制并发数，杜绝并发风暴与丢包）
-            enrichLogDetails(parsedLogs);
+            // 2. 异步后台安全并发解析学生姓名、学校、老师、版本、手机型号
+            // 优先解析非「评测0分」异常，避免高频评测0分文件抢占并发通道拖慢其他异常详情加载；评测0分将在切换到对应 Tab 时按需补全
+            userToInfoCache = {};
+            userInFlightPromises = {};
+            const nonZeroLogs = parsedLogs.filter(item => item.category !== 'evaluation_zero_score');
+            enrichLogDetails(nonZeroLogs);
 
             return parsedLogs;
         } catch (e) {
@@ -377,96 +406,127 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
+    function applyCachedUserInfo(item, cached) {
+        if (!item || !cached) return;
+        if (cached.studentName && item.studentName === '-') item.studentName = cached.studentName;
+        if (cached.schoolName && item.schoolName === '-') item.schoolName = cached.schoolName;
+        if (cached.teacherName && item.teacherName === '-') item.teacherName = cached.teacherName;
+        if (cached.serviceName && (!item.serviceName || item.serviceName === '-')) item.serviceName = cached.serviceName;
+        if (cached.version && item.version === '-') item.version = cached.version;
+        if (cached.deviceName && (!item.deviceName || item.deviceName === '-')) item.deviceName = cached.deviceName;
+        if (cached.deviceId && (!item.deviceId || item.deviceId === '-')) item.deviceId = cached.deviceId;
+        if (cached.locationInfo && !item.locationInfo) item.locationInfo = cached.locationInfo;
+        updateTableRowInfo(item);
+    }
+
     /**
      * 异步后台并发解析日志中的学生姓名、学校、老师、版本、手机型号，并实时局部刷新到表格中
+     * 按账号去重：同一账号无论并发多少条记录，严格最多只发起 1 次 OSS GET 请求
      */
     async function enrichLogDetails(logsList) {
         if (!ossClient || !logsList || logsList.length === 0) return;
 
-        const userToInfoCache = {};
+        const pendingList = logsList.filter(item => item && item.key && !item._enriched && !item._enriching);
+        if (pendingList.length === 0) return;
+        pendingList.forEach(item => { item._enriching = true; });
+
+        // 按账号分组，避免多个并发 worker 同时拉取同一账号的不同日志
+        const userGroupsMap = new Map();
+        pendingList.forEach(item => {
+            const uname = item.username || item.key;
+            if (!userGroupsMap.has(uname)) {
+                userGroupsMap.set(uname, []);
+            }
+            userGroupsMap.get(uname).push(item);
+        });
+
+        const userGroups = Array.from(userGroupsMap.entries());
         const concurrency = 6;
-        let index = 0;
+        let groupIndex = 0;
+
+        async function fetchSingleUserInfo(uname, sampleItem) {
+            try {
+                const fileRes = await ossClient.get(sampleItem.key);
+                const fileContent = fileRes.content ? fileRes.content.toString() : '';
+                if (fileContent && fileContent.trim() !== '') {
+                    sampleItem.rawContent = fileContent;
+                    const parsed = JSON.parse(fileContent);
+                    sampleItem.parsedData = parsed;
+                    const data = Array.isArray(parsed) ? (parsed[0] || {}) : parsed;
+                    const studentInfo = data.studentInfo || {};
+
+                    const name = data.nickName || studentInfo.nickName || data.userName || studentInfo.userName || '';
+                    const school = studentInfo.shopName || data.shopName || studentInfo.schoolName || data.schoolName || '';
+                    const teacher = studentInfo.teacherName || data.teacherName || '';
+                    const serviceName = studentInfo.serviceName || data.serviceName || '';
+                    const deviceInfo = data.deviceInfo || {};
+                    const rawVersion = deviceInfo.versionName || data.versionName || studentInfo.versionName || data.appVersion || data.clientVersion || studentInfo.appVersion || data.version || (data.meta && data.meta.client ? data.meta.client.replace(/.*Client\//, 'v') : '') || '';
+                    const version = (typeof rawVersion === 'string' && /^v?\d+(\.\d+)+/i.test(rawVersion.trim()) && !rawVersion.includes(',')) ? rawVersion.trim() : '';
+                    const deviceName = deviceInfo.deviceName || data.deviceName || studentInfo.deviceName || data.phoneModel || studentInfo.phoneModel || (data.meta && data.meta.phoneModel) || '';
+                    const deviceId = deviceInfo.deviceId || data.deviceId || studentInfo.deviceId || '';
+
+                    const loc = data.locationInfo || studentInfo.locationInfo || (data.meta && data.meta.locationInfo);
+                    if (loc && (loc.latitude || loc.lat)) {
+                        sampleItem.locationInfo = {
+                            latitude: loc.latitude || loc.lat,
+                            longitude: loc.longitude || loc.lng,
+                            updateTime: loc.updateTime || sampleItem.lastModified || sampleItem.timeStr || ''
+                        };
+                    }
+
+                    if (name) sampleItem.studentName = name;
+                    if (school) sampleItem.schoolName = school;
+                    if (teacher) sampleItem.teacherName = teacher;
+                    if (serviceName) sampleItem.serviceName = serviceName;
+                    if (version) sampleItem.version = version;
+                    if (deviceName) sampleItem.deviceName = deviceName;
+                    if (deviceId) sampleItem.deviceId = deviceId;
+
+                    if (name || school || teacher || serviceName || version || deviceName || deviceId || sampleItem.locationInfo) {
+                        userToInfoCache[uname] = {
+                            studentName: sampleItem.studentName,
+                            schoolName: sampleItem.schoolName,
+                            teacherName: sampleItem.teacherName,
+                            serviceName: sampleItem.serviceName,
+                            version: sampleItem.version,
+                            deviceName: sampleItem.deviceName,
+                            deviceId: sampleItem.deviceId,
+                            locationInfo: sampleItem.locationInfo
+                        };
+                    }
+                }
+            } catch (e) {
+                // 局部读取错误不影响全局统计
+            }
+        }
 
         async function worker() {
-            while (index < logsList.length) {
-                const currentIndex = index++;
-                const item = logsList[currentIndex];
-                if (!item || !item.key) continue;
+            while (groupIndex < userGroups.length) {
+                const currentIdx = groupIndex++;
+                const [uname, items] = userGroups[currentIdx];
 
-                // 同一账号直接复用已解析的学生基础信息，极大减少请求量
-                if (userToInfoCache[item.username]) {
-                    const cached = userToInfoCache[item.username];
-                    if (cached.studentName && item.studentName === '-') item.studentName = cached.studentName;
-                    if (cached.schoolName && item.schoolName === '-') item.schoolName = cached.schoolName;
-                    if (cached.teacherName && item.teacherName === '-') item.teacherName = cached.teacherName;
-                    if (cached.serviceName && (!item.serviceName || item.serviceName === '-')) item.serviceName = cached.serviceName;
-                    if (cached.version && item.version === '-') item.version = cached.version;
-                    if (cached.deviceName && (!item.deviceName || item.deviceName === '-')) item.deviceName = cached.deviceName;
-                    if (cached.deviceId && (!item.deviceId || item.deviceId === '-')) item.deviceId = cached.deviceId;
-                    if (cached.locationInfo && !item.locationInfo) item.locationInfo = cached.locationInfo;
-                    updateTableRowInfo(item);
-                    continue;
-                }
-
-                try {
-                    const fileRes = await ossClient.get(item.key);
-                    const fileContent = fileRes.content ? fileRes.content.toString() : '';
-                    if (fileContent && fileContent.trim() !== '') {
-                        item.rawContent = fileContent;
-                        const parsed = JSON.parse(fileContent);
-                        item.parsedData = parsed;
-                        const data = Array.isArray(parsed) ? (parsed[0] || {}) : parsed;
-                        const studentInfo = data.studentInfo || {};
-
-                        const name = data.nickName || studentInfo.nickName || data.userName || studentInfo.userName || '';
-                        const school = studentInfo.shopName || data.shopName || studentInfo.schoolName || data.schoolName || '';
-                        const teacher = studentInfo.teacherName || data.teacherName || '';
-                        const serviceName = studentInfo.serviceName || data.serviceName || '';
-                        const deviceInfo = data.deviceInfo || {};
-                        const rawVersion = deviceInfo.versionName || data.versionName || studentInfo.versionName || data.appVersion || data.clientVersion || studentInfo.appVersion || data.version || (data.meta && data.meta.client ? data.meta.client.replace(/.*Client\//, 'v') : '') || '';
-                        const version = (typeof rawVersion === 'string' && /^v?\d+(\.\d+)+/i.test(rawVersion.trim()) && !rawVersion.includes(',')) ? rawVersion.trim() : '';
-                        const deviceName = deviceInfo.deviceName || data.deviceName || studentInfo.deviceName || data.phoneModel || studentInfo.phoneModel || (data.meta && data.meta.phoneModel) || '';
-                        const deviceId = deviceInfo.deviceId || data.deviceId || studentInfo.deviceId || '';
-
-                        const loc = data.locationInfo || studentInfo.locationInfo || (data.meta && data.meta.locationInfo);
-                        if (loc && (loc.latitude || loc.lat)) {
-                            item.locationInfo = {
-                                latitude: loc.latitude || loc.lat,
-                                longitude: loc.longitude || loc.lng,
-                                updateTime: loc.updateTime || item.lastModified || item.timeStr || ''
-                            };
-                        }
-
-                        if (name) item.studentName = name;
-                        if (school) item.schoolName = school;
-                        if (teacher) item.teacherName = teacher;
-                        if (serviceName) item.serviceName = serviceName;
-                        if (version) item.version = version;
-                        if (deviceName) item.deviceName = deviceName;
-                        if (deviceId) item.deviceId = deviceId;
-
-                        if (name || school || teacher || serviceName || version || deviceName || deviceId || item.locationInfo) {
-                            userToInfoCache[item.username] = {
-                                studentName: item.studentName,
-                                schoolName: item.schoolName,
-                                teacherName: item.teacherName,
-                                serviceName: item.serviceName,
-                                version: item.version,
-                                deviceName: item.deviceName,
-                                deviceId: item.deviceId,
-                                locationInfo: item.locationInfo
-                            };
-                            updateTableRowInfo(item);
-                        }
+                if (!userToInfoCache[uname]) {
+                    if (!userInFlightPromises[uname]) {
+                        userInFlightPromises[uname] = fetchSingleUserInfo(uname, items[0]).finally(() => {
+                            delete userInFlightPromises[uname];
+                        });
                     }
-                } catch (e) {
-                    // 局部读取错误不影响全局统计
+                    await userInFlightPromises[uname];
                 }
+
+                const cached = userToInfoCache[uname];
+                items.forEach(item => {
+                    if (cached) {
+                        applyCachedUserInfo(item, cached);
+                    }
+                    item._enriched = true;
+                    item._enriching = false;
+                });
             }
         }
 
         const workers = [];
-        for (let i = 0; i < Math.min(concurrency, logsList.length); i++) {
+        for (let i = 0; i < Math.min(concurrency, userGroups.length); i++) {
             workers.push(worker());
         }
         await Promise.all(workers);
@@ -533,8 +593,77 @@ document.addEventListener('DOMContentLoaded', () => {
     // Render Statistics Chart with ECharts
     let lastExceptionChartParams = null;
 
+    function buildChartItems(params) {
+        const { evalCount, dataCount, platformCount, avCount, avTestCount = 0, otherCount = 0, networkCount = 0, evalZeroCount = 0 } = params;
+        const allItems = [
+            {
+                key: 'other_error',
+                name: '其他异常',
+                value: otherCount,
+                gradient: new echarts.graphic.LinearGradient(0, 0, 1, 0, [{ offset: 0, color: '#6a85b6' }, { offset: 1, color: '#bac8e0' }])
+            },
+            {
+                key: 'network_error',
+                name: '网络异常',
+                value: networkCount,
+                gradient: new echarts.graphic.LinearGradient(0, 0, 1, 0, [{ offset: 0, color: '#00b4db' }, { offset: 1, color: '#0083b0' }])
+            },
+            {
+                key: 'audio_video_test',
+                name: '音视频测试',
+                value: avTestCount,
+                gradient: new echarts.graphic.LinearGradient(0, 0, 1, 0, [{ offset: 0, color: '#1976d2' }, { offset: 1, color: '#42a5f5' }])
+            },
+            {
+                key: 'audio_video_error',
+                name: '音视频异常',
+                value: avCount,
+                gradient: new echarts.graphic.LinearGradient(0, 0, 1, 0, [{ offset: 0, color: '#8e44ad' }, { offset: 1, color: '#bb86fc' }])
+            },
+            {
+                key: 'platform_error',
+                name: '平台异常',
+                value: platformCount,
+                gradient: new echarts.graphic.LinearGradient(0, 0, 1, 0, [{ offset: 0, color: '#f7971e' }, { offset: 1, color: '#ffd200' }])
+            },
+            {
+                key: 'data_error',
+                name: '数据异常',
+                value: dataCount,
+                gradient: new echarts.graphic.LinearGradient(0, 0, 1, 0, [{ offset: 0, color: '#ff6b6b' }, { offset: 1, color: '#ff8e53' }])
+            },
+            {
+                key: 'evaluation_zero_score',
+                name: '评测0分',
+                value: evalZeroCount,
+                gradient: new echarts.graphic.LinearGradient(0, 0, 1, 0, [{ offset: 0, color: '#ec4899' }, { offset: 1, color: '#f472b6' }])
+            },
+            {
+                key: 'evaluation_error',
+                name: '评测异常',
+                value: evalCount,
+                gradient: new echarts.graphic.LinearGradient(0, 0, 1, 0, [{ offset: 0, color: '#11998e' }, { offset: 1, color: '#38ef7d' }])
+            }
+        ];
+
+        return showEvalZeroInChart
+            ? allItems
+            : allItems.filter(item => item.key !== 'evaluation_zero_score');
+    }
+
+    function syncEvalZeroPill(evalZeroCount) {
+        if (evalZeroChartCount && evalZeroCount !== undefined) {
+            evalZeroChartCount.textContent = evalZeroCount;
+        }
+        if (evalZeroChartPill) {
+            evalZeroChartPill.classList.toggle('active', selectedCategory === 'evaluation_zero_score');
+        }
+    }
+
     function renderExceptionChart(evalCount, dataCount, platformCount, avCount, avTestCount = 0, otherCount = 0, networkCount = 0, evalZeroCount = 0) {
         lastExceptionChartParams = { evalCount, dataCount, platformCount, avCount, avTestCount, otherCount, networkCount, evalZeroCount };
+        syncEvalZeroPill(evalZeroCount);
+
         const dom = document.getElementById('errorTypePieChart');
         if (!dom || typeof echarts === 'undefined') return;
 
@@ -546,34 +675,23 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         errorBarChart = echarts.init(dom, theme === 'dark' ? 'dark' : null);
 
-        const total = evalCount + evalZeroCount + dataCount + platformCount + avCount + avTestCount + otherCount + networkCount;
-        const categoryKeys = ['other_error', 'network_error', 'audio_video_test', 'audio_video_error', 'platform_error', 'data_error', 'evaluation_zero_score', 'evaluation_error'];
-        const categories = ['其他异常', '网络异常', '音视频测试', '音视频异常', '平台异常', '数据异常', '评测0分', '评测异常'];
-        const values = [otherCount, networkCount, avTestCount, avCount, platformCount, dataCount, evalZeroCount, evalCount];
-
-        const rawGradients = [
-            new echarts.graphic.LinearGradient(0, 0, 1, 0, [{ offset: 0, color: '#6a85b6' }, { offset: 1, color: '#bac8e0' }]),
-            new echarts.graphic.LinearGradient(0, 0, 1, 0, [{ offset: 0, color: '#00b4db' }, { offset: 1, color: '#0083b0' }]),
-            new echarts.graphic.LinearGradient(0, 0, 1, 0, [{ offset: 0, color: '#1976d2' }, { offset: 1, color: '#42a5f5' }]),
-            new echarts.graphic.LinearGradient(0, 0, 1, 0, [{ offset: 0, color: '#8e44ad' }, { offset: 1, color: '#bb86fc' }]),
-            new echarts.graphic.LinearGradient(0, 0, 1, 0, [{ offset: 0, color: '#f7971e' }, { offset: 1, color: '#ffd200' }]),
-            new echarts.graphic.LinearGradient(0, 0, 1, 0, [{ offset: 0, color: '#ff6b6b' }, { offset: 1, color: '#ff8e53' }]),
-            new echarts.graphic.LinearGradient(0, 0, 1, 0, [{ offset: 0, color: '#ec4899' }, { offset: 1, color: '#f472b6' }]),
-            new echarts.graphic.LinearGradient(0, 0, 1, 0, [{ offset: 0, color: '#11998e' }, { offset: 1, color: '#38ef7d' }])
-        ];
+        const items = buildChartItems(lastExceptionChartParams);
+        const total = items.reduce((sum, item) => sum + item.value, 0);
+        const categories = items.map(item => item.name);
+        const nameToKeyMap = {};
+        items.forEach(item => { nameToKeyMap[item.name] = item.key; });
 
         const isDark = (window.ThemeManager && window.ThemeManager.getTheme() === 'dark') || document.documentElement.getAttribute('data-theme') === 'dark';
         const dimColor = isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(203, 213, 225, 0.4)';
 
-        const seriesData = values.map((val, idx) => {
-            const catKey = categoryKeys[idx];
-            const isDimmed = selectedCategory !== 'all' && selectedCategory !== catKey;
+        const seriesData = items.map((item) => {
+            const isDimmed = selectedCategory !== 'all' && selectedCategory !== item.key;
             return {
-                value: val,
-                catKey: catKey,
+                value: item.value,
+                catKey: item.key,
                 itemStyle: {
                     borderRadius: [0, 4, 4, 0],
-                    color: isDimmed ? dimColor : rawGradients[idx]
+                    color: isDimmed ? dimColor : item.gradient
                 }
             };
         });
@@ -587,9 +705,10 @@ document.addEventListener('DOMContentLoaded', () => {
                     const p = params[0];
                     const val = p.value;
                     const pct = total === 0 ? '0.0' : ((val / total) * 100).toFixed(1);
+                    const pctHint = showEvalZeroInChart ? '' : '，不含评测0分';
                     return `<div style="font-weight: 600; margin-bottom: 4px;">${p.name}</div>
-                            <div>异常频次: <span style="font-weight: bold;">${val}</span> 次 (${pct}%)</div>
-                            <div style="font-size: 11px; color: #909399; margin-top: 2px;">(点击柱条可直接筛选该分类)</div>`;
+                            <div>异常频次: <span style="font-weight: bold;">${val}</span> 次 (${pct}%${pctHint})</div>
+                            <div style="font-size: 11px; color: #909399; margin-top: 2px;">(点击柱条或分类名可直接筛选该分类)</div>`;
                 }
             },
             grid: {
@@ -607,6 +726,7 @@ document.addEventListener('DOMContentLoaded', () => {
             yAxis: {
                 type: 'category',
                 data: categories,
+                triggerEvent: true,
                 axisLine: { lineStyle: { color: colors.borderColor || '#e2e8f0' } },
                 axisLabel: {
                     color: colors.textColor || '#303133',
@@ -634,6 +754,8 @@ document.addEventListener('DOMContentLoaded', () => {
         errorBarChart.on('click', (params) => {
             if (params.data && params.data.catKey) {
                 switchTab(params.data.catKey);
+            } else if (params.componentType === 'yAxis' && nameToKeyMap[params.value]) {
+                switchTab(nameToKeyMap[params.value]);
             }
         });
     }
@@ -661,6 +783,16 @@ document.addEventListener('DOMContentLoaded', () => {
 
         // Render matching rows in table
         renderTable();
+
+        // 切换到「评测0分」或「全部」时，再按需补全评测0分记录的学生姓名/学校/版本等详情
+        if (categoryKey === 'evaluation_zero_score' || categoryKey === 'all') {
+            const unenrichedZeroLogs = (currentLogsList || []).filter(
+                item => item.category === 'evaluation_zero_score' && !item._enriched && !item._enriching
+            );
+            if (unenrichedZeroLogs.length > 0) {
+                enrichLogDetails(unenrichedZeroLogs);
+            }
+        }
     }
 
     /**
@@ -705,34 +837,21 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function updateChartHighlight() {
+        syncEvalZeroPill();
         if (!errorBarChart || typeof errorBarChart.setOption !== 'function' || errorBarChart.isDisposed() || !lastExceptionChartParams) return;
-        const { evalCount, dataCount, platformCount, avCount, avTestCount, otherCount, networkCount = 0, evalZeroCount = 0 } = lastExceptionChartParams;
-        const categoryKeys = ['other_error', 'network_error', 'audio_video_test', 'audio_video_error', 'platform_error', 'data_error', 'evaluation_zero_score', 'evaluation_error'];
-        const values = [otherCount, networkCount, avTestCount, avCount, platformCount, dataCount, evalZeroCount, evalCount];
-
-        const rawGradients = [
-            new echarts.graphic.LinearGradient(0, 0, 1, 0, [{ offset: 0, color: '#6a85b6' }, { offset: 1, color: '#bac8e0' }]),
-            new echarts.graphic.LinearGradient(0, 0, 1, 0, [{ offset: 0, color: '#00b4db' }, { offset: 1, color: '#0083b0' }]),
-            new echarts.graphic.LinearGradient(0, 0, 1, 0, [{ offset: 0, color: '#1976d2' }, { offset: 1, color: '#42a5f5' }]),
-            new echarts.graphic.LinearGradient(0, 0, 1, 0, [{ offset: 0, color: '#8e44ad' }, { offset: 1, color: '#bb86fc' }]),
-            new echarts.graphic.LinearGradient(0, 0, 1, 0, [{ offset: 0, color: '#f7971e' }, { offset: 1, color: '#ffd200' }]),
-            new echarts.graphic.LinearGradient(0, 0, 1, 0, [{ offset: 0, color: '#ff6b6b' }, { offset: 1, color: '#ff8e53' }]),
-            new echarts.graphic.LinearGradient(0, 0, 1, 0, [{ offset: 0, color: '#ec4899' }, { offset: 1, color: '#f472b6' }]),
-            new echarts.graphic.LinearGradient(0, 0, 1, 0, [{ offset: 0, color: '#11998e' }, { offset: 1, color: '#38ef7d' }])
-        ];
+        const items = buildChartItems(lastExceptionChartParams);
 
         const isDark = (window.ThemeManager && window.ThemeManager.getTheme() === 'dark') || document.documentElement.getAttribute('data-theme') === 'dark';
         const dimColor = isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(203, 213, 225, 0.4)';
 
-        const seriesData = values.map((val, idx) => {
-            const catKey = categoryKeys[idx];
-            const isDimmed = selectedCategory !== 'all' && selectedCategory !== catKey;
+        const seriesData = items.map((item) => {
+            const isDimmed = selectedCategory !== 'all' && selectedCategory !== item.key;
             return {
-                value: val,
-                catKey: catKey,
+                value: item.value,
+                catKey: item.key,
                 itemStyle: {
                     borderRadius: [0, 4, 4, 0],
-                    color: isDimmed ? dimColor : rawGradients[idx]
+                    color: isDimmed ? dimColor : item.gradient
                 }
             };
         });

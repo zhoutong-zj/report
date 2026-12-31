@@ -10,7 +10,7 @@
     <link rel="icon" type="image/png" sizes="16x16" href="../../../assets/favicon-16x16.png?v=4">
     <link rel="shortcut icon" href="../../../assets/favicon.png?v=4">
     <link rel="stylesheet" href="../theme.css?v=1722249000014">
-    <link rel="stylesheet" href="exceptionDetail.css?v=1722249000013">
+    <link rel="stylesheet" href="exceptionDetail.css?v=1722249000014">
     <link rel="stylesheet" href="../mapModal.css">
     <script src="../theme.js"></script>
 </head>
@@ -44,9 +44,24 @@
 
         <!-- Exception Ratio Bar Chart Section -->
         <div class="chart-panel card">
-            <div class="panel-header">
-                <h2>异常类型占比与严重程度分析</h2>
-                <span class="subtitle">点击柱状图的对应色条可直接筛选下方的异常列表</span>
+            <div class="panel-header chart-panel-header">
+                <div class="panel-header-left">
+                    <h2>异常类型占比与严重程度分析</h2>
+                    <span class="subtitle">点击柱状图的对应色条或分类名可直接筛选下方的异常列表</span>
+                </div>
+                <div class="chart-header-controls">
+                    <button type="button" id="evalZeroChartPill" class="eval-zero-pill" title="点击直接筛选「评测0分」异常列表">
+                        <span class="color-dot eval-zero"></span>
+                        <span>评测0分：</span>
+                        <strong id="evalZeroChartCount">0</strong>
+                        <span>次</span>
+                    </button>
+                    <label class="chart-toggle-label" title="开启时在柱状图中显示「评测0分」，关闭可隐藏以便清晰查看其余异常比例">
+                        <input type="checkbox" id="showEvalZeroToggle" checked>
+                        <span class="toggle-slider"></span>
+                        <span class="toggle-text">显示评测0分</span>
+                    </label>
+                </div>
             </div>
             <div class="chart-container" style="position: relative; height: 280px; width: 100%; margin-top: 16px;">
                 <div id="errorTypePieChart" style="width: 100%; height: 100%;"></div>
@@ -207,7 +222,7 @@
     <!-- Aliyun OSS JS SDK for loading dynamic report data -->
     <script src="https://gosspublic.alicdn.com/aliyun-oss-sdk-6.18.0.min.js"></script>
     <script src="../mapHelper.js"></script>
-    <script src="exceptionDetail.js?v=1722249000013"></script>
+    <script src="exceptionDetail.js?v=1722249000014"></script>
 </body>
 
 </html>
